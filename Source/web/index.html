@@ -110,7 +110,7 @@
         <label class="field-stack">
           <span>Thuật toán</span>
           <select id="solverSelect">
-            <option value="both" selected>So sánh cả DPLL &amp; CSP</option>
+            <option value="both" selected>DPLL &amp; CSP (So sánh)</option>
             <option value="dpll">Chỉ DPLL SAT</option>
             <option value="backtracking">Chỉ CSP Backtracking</option>
           </select>
@@ -119,8 +119,8 @@
         <label class="field-stack">
           <span>Mã hóa Cage CNF</span>
           <select id="encodingSelect">
-            <option value="auto" selected>Auto (≤2 Forbidden, ≥3 Selector)</option>
-            <option value="forbidden">Forbidden-Tuple thuần</option>
+            <option value="auto" selected>Auto (≤2 Forb, ≥3 Sel)</option>
+            <option value="forbidden">Forbidden-Tuple</option>
             <option value="selector">Selector / Tseitin</option>
           </select>
         </label>
@@ -128,7 +128,7 @@
         <label class="field-stack">
           <span>Chế độ nghiệm</span>
           <select id="modeSelect">
-            <option value="check-unique" selected>Check-Unique (Blocking Clause)</option>
+            <option value="check-unique" selected>Check-Unique</option>
             <option value="find-one">Find-One</option>
           </select>
         </label>
@@ -153,11 +153,11 @@
               <tr>
                 <th>Solver</th>
                 <th>Status</th>
-                <th>Uniqueness</th>
+                <th>Unique</th>
                 <th class="num">Vars</th>
                 <th class="num">Clauses</th>
-                <th class="num">Decisions</th>
-                <th class="num">Backtracks</th>
+                <th class="num">Dec</th>
+                <th class="num">BT</th>
                 <th class="num">Time (ms)</th>
                 <th class="num">RAM (KB)</th>
               </tr>
