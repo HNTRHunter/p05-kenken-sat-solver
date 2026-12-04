@@ -1,0 +1,69 @@
+{
+  "name": "3x3 Multiple Solutions",
+  "description": "3x3 có nhiều nghiệm hợp lệ (3x3 Latin đối xứng không đủ ràng buộc chặt)",
+  "meta": {
+    "expected_status": "SAT",
+    "expected_uniqueness": "MULTIPLE",
+    "source": "Tự thiết kế"
+  },
+  "size": 3,
+  "cages": [
+    {
+      "id": "A",
+      "op": "+",
+      "target": 6,
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "op": "+",
+      "target": 6,
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "op": "+",
+      "target": 6,
+      "cells": [
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "name": "3x3 PDF Sample",
+  "description": "Ví dụ chuẩn 3x3 trong tài liệu đề P05",
+  "meta": {
+    "expected_status": "SAT",
+    "expected_uniqueness": "UNIQUE",
+    "source": "P05 PDF Trang 2"
+  },
+  "size": 3,
+  "cages": [
+    {
+      "id": "A",
+      "op": "+",
+      "target": 3,
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "op": "=",
+      "target": 3,
+      "cells": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "op": "+",
+      "target": 5,
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "op": "x",
+      "target": 3,
+      "cells": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "op": "+",
+      "target": 3,
+      "cells": [
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# Core solver, CNF grounder, CSP Backtracking, and Web GUI require ONLY Python 3.10+ standard library.
+# Optional library for generating comparison PNG charts in outputs/charts/:
+matplotlib>=3.8.0

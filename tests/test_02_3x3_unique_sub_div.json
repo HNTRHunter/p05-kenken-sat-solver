@@ -1,0 +1,83 @@
+{
+  "name": "3x3 Unique Sub/Div",
+  "description": "3x3 nghiệm duy nhất dùng đủ phép -, /, +, =",
+  "meta": {
+    "expected_status": "SAT",
+    "expected_uniqueness": "UNIQUE",
+    "source": "Tự thiết kế (Latin: 213/321/132)"
+  },
+  "size": 3,
+  "cages": [
+    {
+      "id": "A",
+      "op": "-",
+      "target": 1,
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "op": "=",
+      "target": 3,
+      "cells": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "op": "-",
+      "target": 2,
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "op": "/",
+      "target": 2,
+      "cells": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "op": "+",
+      "target": 5,
+      "cells": [
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}

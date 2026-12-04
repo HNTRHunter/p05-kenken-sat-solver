@@ -1,0 +1,146 @@
+{
+  "name": "4x4 Unique All Ops & 3-Cell Cage",
+  "description": "4x4 nghiệm duy nhất chứa cage 3 ô và các phép toán hỗn hợp",
+  "meta": {
+    "expected_status": "SAT",
+    "expected_uniqueness": "UNIQUE",
+    "source": "Tự sinh & kiểm chứng"
+  },
+  "size": 4,
+  "cages": [
+    {
+      "id": "C0",
+      "op": "+",
+      "target": 7,
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "C1",
+      "op": "-",
+      "target": 1,
+      "cells": [
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "C2",
+      "op": "+",
+      "target": 5,
+      "cells": [
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "C3",
+      "op": "x",
+      "target": 36,
+      "cells": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "C4",
+      "op": "=",
+      "target": 4,
+      "cells": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "C5",
+      "op": "=",
+      "target": 1,
+      "cells": [
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "C6",
+      "op": "=",
+      "target": 1,
+      "cells": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "C7",
+      "op": "=",
+      "target": 3,
+      "cells": [
+        [
+          3,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "C8",
+      "op": "=",
+      "target": 2,
+      "cells": [
+        [
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "C9",
+      "op": "=",
+      "target": 2,
+      "cells": [
+        [
+          2,
+          1
+        ]
+      ]
+    }
+  ]
+}

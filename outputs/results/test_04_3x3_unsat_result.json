@@ -1,0 +1,129 @@
+{
+  "puzzle": "test_04_3x3_unsat",
+  "size": 3,
+  "num_cages": 5,
+  "expected_status": "UNSAT",
+  "expected_uniqueness": "N/A",
+  "runs": {
+    "DPLL (Auto)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 39,
+        "base_vars": 27,
+        "aux_vars": 12,
+        "num_clauses": 152,
+        "decisions": 0,
+        "propagations": 5,
+        "backtracks": 0,
+        "time_ms": 1.613,
+        "peak_ram_kb": 44.87,
+        "encoding_used": "auto",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Forbidden-Tuple)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 27,
+        "base_vars": 27,
+        "aux_vars": 0,
+        "num_clauses": 114,
+        "decisions": 0,
+        "propagations": 5,
+        "backtracks": 0,
+        "time_ms": 0.9,
+        "peak_ram_kb": 31.07,
+        "encoding_used": "forbidden",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Selector/Tseitin)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 39,
+        "base_vars": 27,
+        "aux_vars": 12,
+        "num_clauses": 149,
+        "decisions": 0,
+        "propagations": 2,
+        "backtracks": 0,
+        "time_ms": 1.611,
+        "peak_ram_kb": 42.24,
+        "encoding_used": "selector",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Auto + PureLit)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 39,
+        "base_vars": 27,
+        "aux_vars": 12,
+        "num_clauses": 152,
+        "decisions": 0,
+        "propagations": 5,
+        "backtracks": 0,
+        "time_ms": 1.323,
+        "peak_ram_kb": 42.97,
+        "encoding_used": "auto",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "CSP Backtracking": {
+      "solver": "backtracking",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 9,
+        "base_vars": 9,
+        "aux_vars": 0,
+        "num_clauses": 0,
+        "decisions": 1,
+        "propagations": 1,
+        "backtracks": 1,
+        "time_ms": 0.372,
+        "peak_ram_kb": 3.97,
+        "encoding_used": "csp_domains",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    }
+  }
+}

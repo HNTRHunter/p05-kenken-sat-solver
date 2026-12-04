@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P05 KenKen SAT &amp; Logic Puzzle Solver</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title-group">
+      <h1>KenKen SAT &amp; CSP Workbench</h1>
+      <span class="badge-pill" id="puzzleMetaBadge">Chưa tải puzzle</span>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="field-inline">
+        <span>Bài toán mẫu</span>
+        <select id="puzzleSelect" aria-label="Chọn bài toán KenKen mẫu"></select>
+      </label>
+
+      <button type="button" class="btn btn-secondary" id="btnClearGrid" title="Xóa các số đang điền trên bàn cờ">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-1 0v14H9V6h6z" /></svg>
+        Xóa bảng
+      </button>
+
+      <button type="button" class="btn btn-secondary" id="btnCheckManual" title="Kiểm tra đáp án tự điền bằng Solution Checker">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+        Kiểm tra đáp án
+      </button>
+
+      <button type="button" class="btn btn-primary" id="btnSolve">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" /></svg>
+        Giải &amp; Ghi Trace
+      </button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- LEFT WORKSPACE: BOARD + REPLAY PLAYER -->
+    <section class="pane pane-board" aria-label="Bàn cờ KenKen và điều khiển phát lại">
+      <div class="board-toolbar">
+        <div class="status-strip" id="statusBanner" role="status" aria-live="polite">
+          Chọn một puzzle hoặc chỉnh JSON, sau đó nhấn <strong>Giải &amp; Ghi Trace</strong>. Có thể bấm vào ô bất kỳ và gõ số <code>1..N</code> để thử giải tay.
+        </div>
+      </div>
+
+      <div class="board-stage">
+        <div id="kenkenBoard" class="kenken-board" role="grid" aria-label="Bàn cờ KenKen"></div>
+        <div class="board-legend">
+          <span class="legend-item"><i class="dot dot-decide"></i> Branch / Decide</span>
+          <span class="legend-item"><i class="dot dot-propagate"></i> Unit Prop / FC</span>
+          <span class="legend-item"><i class="dot dot-conflict"></i> Conflict / Backtrack</span>
+          <span class="legend-item"><i class="dot dot-solution"></i> Nghiệm hoàn chỉnh</span>
+        </div>
+      </div>
+
+      <section class="replay-bar" aria-label="Trình phát lại từng bước suy luận">
+        <div class="replay-header">
+          <h2>Phát lại suy luận (Trace Replay)</h2>
+          <div class="replay-track-tabs" role="tablist" aria-label="Chọn thuật toán để phát lại">
+            <button type="button" class="seg-btn active" id="tabReplayDpll" data-track="dpll">DPLL SAT</button>
+            <button type="button" class="seg-btn" id="tabReplayBt" data-track="backtracking">CSP Backtracking</button>
+          </div>
+        </div>
+
+        <div class="replay-controls">
+          <div class="replay-buttons">
+            <button type="button" class="icon-btn" id="btnResetTrace" title="Về bước đầu" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" /></svg>
+            </button>
+            <button type="button" class="icon-btn" id="btnPrevStep" title="Bước trước (Mũi tên trái)" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5" /></svg>
+            </button>
+            <button type="button" class="icon-btn icon-btn-primary" id="btnPlayPause" title="Phát / Tạm dừng (Phím Space)" disabled>
+              <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" /></svg>
+              <svg id="iconPause" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+            </button>
+            <button type="button" class="icon-btn" id="btnNextStep" title="Bước tiếp (Mũi tên phải)" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14" /></svg>
+            </button>
+          </div>
+
+          <div class="scrubber-wrap">
+            <input type="range" id="traceSlider" min="0" max="0" value="0" disabled aria-label="Thanh tua bước suy luận" />
+            <span class="step-counter" id="stepCounter">0 / 0</span>
+          </div>
+
+          <label class="field-inline">
+            <span>Tốc độ</span>
+            <select id="speedSelect" aria-label="Tốc độ phát lại">
+              <option value="800">0.5x</option>
+              <option value="420" selected>1x</option>
+              <option value="200">2x</option>
+              <option value="85">5x</option>
+              <option value="35">10x</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="active-step-detail" id="activeStepDetail">
+          Chưa có dữ liệu trace. Hãy nhấn <strong>Giải &amp; Ghi Trace</strong> để xem quá trình lan truyền và quay lui.
+        </div>
+      </section>
+    </section>
+
+    <!-- RIGHT WORKSPACE: CONFIG + METRICS + TRACE LOG + JSON -->
+    <section class="pane pane-inspector" aria-label="Cấu hình, số liệu và nhật ký">
+      <div class="config-strip">
+        <label class="field-stack">
+          <span>Thuật toán</span>
+          <select id="solverSelect">
+            <option value="both" selected>So sánh cả DPLL &amp; CSP</option>
+            <option value="dpll">Chỉ DPLL SAT</option>
+            <option value="backtracking">Chỉ CSP Backtracking</option>
+          </select>
+        </label>
+
+        <label class="field-stack">
+          <span>Mã hóa Cage CNF</span>
+          <select id="encodingSelect">
+            <option value="auto" selected>Auto (≤2 Forbidden, ≥3 Selector)</option>
+            <option value="forbidden">Forbidden-Tuple thuần</option>
+            <option value="selector">Selector / Tseitin</option>
+          </select>
+        </label>
+
+        <label class="field-stack">
+          <span>Chế độ nghiệm</span>
+          <select id="modeSelect">
+            <option value="check-unique" selected>Check-Unique (Blocking Clause)</option>
+            <option value="find-one">Find-One</option>
+          </select>
+        </label>
+
+        <label class="field-check">
+          <input type="checkbox" id="pureLiteralCheck" />
+          <span>Pure Literal</span>
+        </label>
+      </div>
+
+      <div class="inspector-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="panelTrace">Nhật ký Trace &amp; Số liệu</button>
+        <button type="button" class="tab-btn" data-tab="panelJson">Biên tập JSON Input</button>
+        <button type="button" class="tab-btn" data-tab="panelVerification">Kiểm chứng Cage</button>
+      </div>
+
+      <!-- TAB 1: METRICS + TRACE LIST -->
+      <div class="tab-panel active" id="panelTrace">
+        <div class="table-wrap">
+          <table class="metrics-table" aria-label="Bảng so sánh hiệu năng DPLL và CSP">
+            <thead>
+              <tr>
+                <th>Solver</th>
+                <th>Status</th>
+                <th>Uniqueness</th>
+                <th class="num">Vars</th>
+                <th class="num">Clauses</th>
+                <th class="num">Decisions</th>
+                <th class="num">Backtracks</th>
+                <th class="num">Time (ms)</th>
+                <th class="num">RAM (KB)</th>
+              </tr>
+            </thead>
+            <tbody id="metricsBody">
+              <tr>
+                <td colspan="9" class="empty-cell">Chưa có kết quả thực thi.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="trace-list-header">
+          <h3>Danh sách bước suy luận</h3>
+          <span class="muted-note" id="traceTruncatedNote"></span>
+        </div>
+        <div class="trace-log" id="traceLog" role="listbox" aria-label="Các bước suy luận"></div>
+      </div>
+
+      <!-- TAB 2: JSON EDITOR -->
+      <div class="tab-panel" id="panelJson">
+        <div class="json-toolbar">
+          <button type="button" class="btn btn-secondary" id="btnValidateJson">Kiểm tra hợp lệ JSON</button>
+          <button type="button" class="btn btn-secondary" id="btnApplyJson">Áp dụng lên bàn cờ</button>
+          <span id="jsonStatusLabel" class="muted-note"></span>
+        </div>
+        <textarea id="jsonEditor" spellcheck="false" aria-label="Trình soạn thảo dữ liệu JSON của KenKen"></textarea>
+        <div id="jsonErrorBox" class="error-box hidden" role="alert"></div>
+      </div>
+
+      <!-- TAB 3: CHECKER -->
+      <div class="tab-panel" id="panelVerification">
+        <p class="muted-note">Kết quả xác minh độc lập bởi <code>Source/checker.py</code> cho từng hàng, cột và mỗi cage.</p>
+        <div id="checkerSummary" class="checker-summary"></div>
+        <div class="table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>Cage</th>
+                <th>Toán tử</th>
+                <th class="num">Target</th>
+                <th>Giá trị các ô</th>
+                <th>Kết luận</th>
+              </tr>
+            </thead>
+            <tbody id="checkerBody">
+              <tr><td colspan="5" class="empty-cell">Chưa kiểm chứng nghiệm.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+{
+  "name": "3x3 UNSAT Conflict",
+  "description": "3x3 vô nghiệm vì hai ô [0,0] và [0,1] cùng hàng buộc đều phải bằng 2",
+  "meta": {
+    "expected_status": "UNSAT",
+    "expected_uniqueness": "N/A",
+    "source": "Tự thiết kế"
+  },
+  "size": 3,
+  "cages": [
+    {
+      "id": "A",
+      "op": "=",
+      "target": 2,
+      "cells": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "op": "=",
+      "target": 2,
+      "cells": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "op": "=",
+      "target": 3,
+      "cells": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "op": "+",
+      "target": 6,
+      "cells": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "op": "+",
+      "target": 6,
+      "cells": [
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}
