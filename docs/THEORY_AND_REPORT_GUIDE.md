@@ -80,8 +80,8 @@ Gọi tập các tuple hợp lệ của cage $C$ là $\{T_1, \dots, T_m\}$. Nế
 ### 3.3. Tại sao Selector/Tseitin vượt trội hơn Forbidden-Tuple khi $N$ & kích thước cage tăng?
 1. **Về kích thước CNF:** Với cage $k$ ô trên bàn $N \times N$, số tổ hợp tổng quát là $N^k$. `Forbidden-Tuple` sinh tới $N^k - m$ mệnh đề dài $k$ literal, trong khi `Selector/Tseitin` chỉ sinh $1 + m \cdot k$ mệnh đề nhị phân rất ngắn (ví dụ trên `test_12_6x6_hard_large_cages`: `Forbidden` sinh **4.375 clauses**, `Selector` chỉ sinh **2.178 clauses**).
 2. **Về sức mạnh Unit Propagation (nhân tố quyết định tốc độ):**
-   - `Forbidden-Tuple` chỉ tạo các clause toàn literal âm ($\neg X_1 \lor \dots \lor \neg X_k$). Khi $k = 3$ hoặc $4$, mệnh đề chỉ trở thành Unit Clause khi đã có $k - 1$ ô được gán `True` — DPLL buộc phải đoán mò và quay lui rất nhiều (`13.227–14.781` decisions, **TIMEOUT** quá `15s` ở cả 2 test `6×6`).
-   - `Selector/Tseitin` có sẵn mệnh đề dương $(S_1 \lor \dots \lor S_m)$ và các mệnh đề kéo theo $(\neg S_i \lor X_{r_j,c_j,v_{i,j}})$ nên kích hoạt **Unit Propagation ngay từ độ sâu nông**, giúp giải & kiểm tra duy nhất cả hai bàn `6×6` chỉ trong **111.80 ms** (`52` decisions) và **128.49 ms** (`69` decisions)!
+   - `Forbidden-Tuple` chỉ tạo các clause toàn literal âm ($\neg X_1 \lor \dots \lor \neg X_k$). Khi $k = 3$ hoặc $4$, mệnh đề chỉ trở thành Unit Clause khi đã có $k - 1$ ô được gán `True` — DPLL buộc phải đoán mò và quay lui nhiều hơn hẳn: trên `11_6x6` cần `2.568` decisions (~`2,1s`), trên `12_6x6` (nhiều cage lớn) giải được lần 1 nhưng lần kiểm tra duy nhất vượt `15s` nên chỉ kết luận `UNKNOWN` (`11.837` decisions).
+   - `Selector/Tseitin` có sẵn mệnh đề dương $(S_1 \lor \dots \lor S_m)$ và các mệnh đề kéo theo $(\neg S_i \lor X_{r_j,c_j,v_{i,j}})$ nên kích hoạt **Unit Propagation ngay từ độ sâu nông**, giúp giải & kiểm tra duy nhất cả hai bàn `6×6` chỉ trong **~80 ms** (`52` decisions) và **~120 ms** (`69` decisions).
 
 ---
 
@@ -124,21 +124,21 @@ Thống kê đo đạc trực tiếp trên bộ `13` puzzles (`3×3` đến `6×
 
 | Puzzle | Nhãn | DPLL (Auto) `[Vars / Cl / Dec / Time]` | DPLL (Forbidden) `[Cl / Dec / Time]` | DPLL (Selector) `[Vars / Cl / Dec / Time]` | CSP Backtracking `[Dec / BT / Time]` |
 | :--- | :---: | :--- | :--- | :--- | :--- |
-| `01_3x3_pdf_sample` | `SAT / UNIQUE` | `27 / 127 / 6 / 1.99ms` | `127 / 6 / 1.80ms` | `35 / 130 / 0 / 1.88ms` | `18 / 9 / 1.21ms` |
-| `02_3x3_unique_sub_div` | `SAT / UNIQUE` | `27 / 125 / 6 / 1.74ms` | `125 / 6 / 1.69ms` | `37 / 134 / 0 / 1.60ms` | `18 / 9 / 1.31ms` |
-| `03_3x3_multiple` | `SAT / MULTIPLE` | `45 / 166 / 9 / 3.53ms` | `109 / 9 / 1.89ms` | `45 / 166 / 9 / 3.06ms` | `24 / 6 / 1.75ms` |
-| `04_3x3_unsat` | `UNSAT` | `39 / 152 / 0 / 1.61ms` | `114 / 0 / 0.90ms` | `39 / 149 / 0 / 1.61ms` | `1 / 1 / 0.37ms` |
-| `05_4x4_unique_easy` | `SAT / UNIQUE` | `78 / 409 / 0 / 5.40ms` | `455 / 6 / 6.37ms` | `86 / 405 / 0 / 5.21ms` | `32 / 16 / 3.22ms` |
-| `06_4x4_unique_all_ops` | `SAT / UNIQUE` | `70 / 391 / 0 / 5.60ms` | `422 / 0 / 5.45ms` | `80 / 387 / 0 / 4.80ms` | `32 / 16 / 2.38ms` |
-| `07_4x4_multiple` | `SAT / MULTIPLE` | `160 / 725 / 27 / 23.09ms` | `337 / 49 / 12.88ms` | `160 / 725 / 27 / 20.85ms` | `40 / 8 / 6.88ms` |
-| `08_5x5_unique_standard` | `SAT / UNIQUE` | `166 / 1007 / 46 / 29.31ms` | `1274 / 28704 / 15039ms (UNKNOWN)` | `180 / 989 / 48 / 167.43ms` | `74 / 49 / 39.62ms` |
-| `09_5x5_large_cages` | `SAT / UNIQUE` | `209 / 1216 / 52 / 177.18ms` | `1624 / 130 / 277.67ms` | `223 / 1189 / 0 / 93.91ms` | `56 / 31 / 56.33ms` |
-| `10_5x5_unsat` | `UNSAT` | `605 / 3249 / 0 / 171.43ms` | `845 / 0 / 100.37ms` | `607 / 3236 / 0 / 207.89ms` | `0 / 0 / 5.60ms` |
-| `11_6x6_unique_standard` | `SAT / UNIQUE` | `295 / 2126 / 717 / 1316.53ms` | `2762 / 13227 / 15081ms (TIMEOUT)` | `317 / 2027 / 52 / 111.80ms` | `163 / 127 / 30.62ms` |
-| `12_6x6_hard_large_cages` | `SAT / UNIQUE` | `306 / 2279 / 324 / 294.76ms` | `4375 / 14781 / 15086ms (TIMEOUT)` | `344 / 2178 / 69 / 128.49ms` | `94 / 58 / 52.66ms` |
+| `01_3x3_pdf_sample` | `SAT / UNIQUE` | `27 / 127 / 6 / 3.05ms` | `127 / 6 / 2.55ms` | `35 / 130 / 0 / 2.33ms` | `18 / 9 / 1.71ms` |
+| `02_3x3_unique_sub_div` | `SAT / UNIQUE` | `27 / 125 / 6 / 2.58ms` | `125 / 6 / 2.52ms` | `37 / 134 / 0 / 2.28ms` | `18 / 9 / 1.50ms` |
+| `03_3x3_multiple` | `SAT / MULTIPLE` | `45 / 166 / 9 / 3.99ms` | `109 / 9 / 2.55ms` | `45 / 166 / 9 / 3.92ms` | `24 / 6 / 2.44ms` |
+| `04_3x3_unsat` | `UNSAT` | `39 / 152 / 0 / 1.95ms` | `114 / 0 / 1.31ms` | `39 / 149 / 0 / 1.79ms` | `1 / 1 / 0.28ms` |
+| `05_4x4_unique_easy` | `SAT / UNIQUE` | `78 / 409 / 0 / 7.28ms` | `455 / 6 / 8.62ms` | `86 / 405 / 0 / 6.96ms` | `32 / 16 / 4.09ms` |
+| `06_4x4_unique_all_ops` | `SAT / UNIQUE` | `70 / 391 / 0 / 6.46ms` | `422 / 0 / 6.95ms` | `80 / 387 / 0 / 6.19ms` | `32 / 16 / 3.64ms` |
+| `07_4x4_multiple` | `SAT / MULTIPLE` | `160 / 725 / 27 / 27.18ms` | `337 / 49 / 15.44ms` | `160 / 725 / 27 / 26.67ms` | `40 / 8 / 9.69ms` |
+| `08_5x5_unique_standard` | `SAT / UNIQUE` | `166 / 1007 / 46 / 38.13ms` | `1274 / 1191 / 505.70ms` | `180 / 989 / 48 / 37.40ms` | `74 / 49 / 13.66ms` |
+| `09_5x5_large_cages` | `SAT / UNIQUE` | `209 / 1216 / 52 / 48.83ms` | `1624 / 125 / 103.98ms` | `223 / 1189 / 0 / 25.90ms` | `56 / 31 / 17.80ms` |
+| `10_5x5_unsat` | `UNSAT` | `605 / 3249 / 0 / 51.54ms` | `845 / 0 / 30.58ms` | `607 / 3236 / 0 / 52.77ms` | `0 / 0 / 3.25ms` |
+| `11_6x6_unique_standard` | `SAT / UNIQUE` | `295 / 2126 / 592 / 482.71ms` | `2763 / 2568 / 2150ms` | `317 / 2027 / 52 / 80.03ms` | `163 / 127 / 32.97ms` |
+| `12_6x6_hard_large_cages` | `SAT / UNIQUE` | `306 / 2279 / 244 / 263.64ms` | `4376 / 11837 / 15030ms (UNKNOWN)` | `344 / 2178 / 69 / 119.71ms` | `94 / 58 / 42.27ms` |
 | `13_invalid_disconnected` | `INVALID` | `Validator phát hiện ngay` | `—` | `—` | `—` |
 
-*Nhận xét bổ sung cho Báo cáo:* Tại `10_5x5_unsat`, `Selector` có `3.236 clauses` nhiều hơn `Forbidden` (`845 clauses`) vì puzzle có 4 hàng ngang đều là cage 5 ô phép `+` (`target=15`, có $5! = 120$ hoán vị mỗi hàng $\times 4 = 480$ biến phụ $S_i$), trong khi ở `Forbidden` ta phát hiện ngay cage đầu `×120` có `valid_count = 0` và phát sinh mâu thuẫn rỗng `[1], [-1]`. Đây là minh họa thực nghiệm rất hay cho nhận xét độ khó CNF phụ thuộc vào **loại toán tử và số cách phân hoạch của cage**.
+*Nhận xét bổ sung cho Báo cáo:* Tại `10_5x5_unsat`, `Selector` có `3.236 clauses` nhiều hơn `Forbidden` (`845 clauses`) vì puzzle có 4 hàng ngang đều là cage 5 ô phép `+` (`target=15`). Mọi hoán vị không trùng số của $1..5$ đều có tổng $15$, nên mỗi hàng có $5! = 120$ tuple hợp lệ: `Selector` sinh $120$ biến phụ và $1 + 120 \cdot 5 = 601$ mệnh đề cho mỗi hàng ($\times 4 = 480$ biến phụ), còn `Forbidden` **không sinh mệnh đề nào** cho các cage này (không có tuple Latin-hợp lệ nào bị cấm). Cage `×120` vô nghiệm thì cả hai encoding đều phát hiện như nhau (`valid_count = 0` ⇒ cặp mâu thuẫn `[1], [-1]`). Đây là minh họa thực nghiệm rất hay cho nhận xét độ khó CNF phụ thuộc vào **loại toán tử và số cách phân hoạch của cage**.
 
 ---
 
@@ -152,7 +152,7 @@ Thống kê đo đạc trực tiếp trên bộ `13` puzzles (`3×3` đến `6×
 
 ---
 
-## 7. Bộ 15 Câu hỏi Vấn đáp Ôn tập (kèm gợi ý trả lời chuẩn)
+## 7. Bộ 16 Câu hỏi Vấn đáp Ôn tập (kèm gợi ý trả lời chuẩn)
 
 1. **Hỏi:** *Vì sao ở bài toán KenKen không thể chuyển FOL thành mệnh đề Horn rồi chạy Forward Chaining để tìm nghiệm?*
    **Đáp:** Vì ràng buộc `AtLeastOne` của mỗi ô ($X_{r,c,1} \lor \dots \lor X_{r,c,N}$) có $N \ge 3$ literal dương nên không phải Horn Clause (tối đa 1 literal dương). Forward Chaining chỉ kích hoạt Modus Ponens tất định, không biết phân nhánh thử-sai.
@@ -166,7 +166,7 @@ Thống kê đo đạc trực tiếp trên bộ `13` puzzles (`3×3` đến `6×
    **Đáp:** Nếu cage $k$ ô có $m \ge 2$ tuple hợp lệ, tạo $m$ biến $S_1..S_m$, thêm 1 mệnh đề $(S_1 \lor \dots \lor S_m)$ và $m \cdot k$ mệnh đề $(\neg S_i \lor X_{r_j,c_j,v_{i,j}})$. Phép biến đổi bảo toàn tính khả thỏa (equisatisfiable).
 6. **Hỏi:** *Vì sao trong `build_blocking_clause()` tuyệt đối chỉ được phủ định các biến cơ sở $X_{r,c,v}$ mà KHÔNG đưa biến phụ $S_i$ vào?*
    **Đáp:** Vì ta kiểm tra tính duy nhất của **bảng nghiệm $N \times N$**, không phải tính duy nhất của phép gán biến phụ; phủ định luôn $S_i$ có thể không chặn đúng lưới hoặc gây sai lệch khi hai tổ hợp phụ ánh xạ cùng 1 lưới.
-7. **Hỏi:** *Tại sao trong thực nghiệm `6×6`, `DPLL (Forbidden)` bị TIMEOUT trong khi `DPLL (Selector)` chỉ mất ~`112–128 ms`?*
+7. **Hỏi:** *Tại sao trong thực nghiệm `6×6`, `DPLL (Forbidden)` cần ~`2,1s` (`11_6x6`) và không kịp kiểm tra duy nhất trong `15s` (`12_6x6`), trong khi `DPLL (Selector)` chỉ mất ~`80–120 ms`?*
    **Đáp:** `Forbidden` tạo toàn mệnh đề phủ định độ dài $k$, chỉ kích hoạt `Unit Propagation` khi $k-1$ ô trong cage đã gán; còn `Selector` tạo các clause ngắn kích hoạt `Unit Propagation` sớm qua chuỗi $\neg S_i \lor X$ và loại bỏ nhanh các nhánh vô nghiệm.
 8. **Hỏi:** *Tại sao tắt `Pure Literal Elimination` mặc định trong DPLL (`DPLL Auto` nhanh hơn `DPLL Auto + PureLit`)?*
    **Đáp:** Trong bài toán KenKen, tính đối xứng của `AtLeastOne` (+) và `AtMostOne` (-) khiến các biến cơ sở hiếm khi giữ một cực tính duy nhất; việc quét lại danh sách clause chưa thỏa ở mỗi nút nhánh để tìm Pure Literal tốn thời gian $O(\text{clauses})$ làm chậm tốc độ chung.
@@ -176,11 +176,13 @@ Thống kê đo đạc trực tiếp trên bộ `13` puzzles (`3×3` đến `6×
     **Đáp:** Phải giữ nguyên `status = SAT` (xuất nghiệm đã tìm và kiểm chứng được), còn `uniqueness = UNKNOWN` — tuyệt đối không được báo bừa là `UNIQUE`.
 11. **Hỏi:** *CSP Backtracking của nhóm cải tiến so với tìm kiếm mù (DFS thuần) ở những điểm nào theo slide CSP?*
     **Đáp:** Dùng **Node Consistency** khởi tạo, chọn biến bằng **MRV + Degree Heuristic**, và cắt tỉa bằng **Forward Checking** (hàng/cột) kết hợp **Cage-Domain Propagation** (lọc tuple hợp lệ của cage).
-12. **Hỏi:** *So sánh vì sao trên `6×6`, `CSP Backtracking` (`~30–53 ms`) nhanh hơn `DPLL` (`~112–128 ms`)?*
+12. **Hỏi:** *So sánh vì sao trên `6×6`, `CSP Backtracking` (`~30–53 ms`) nhanh hơn `DPLL Selector` (`~80–120 ms`)?*
     **Đáp:** CSP chỉ dùng $N^2 = 36$ biến miền nguyên $\{1..6\}$ và lọc trực tiếp bộ tuple của từng cage trên cấu trúc miền thu gọn; trong khi DPLL phải ground thành $N^3 = 216$ biến Boolean + biến phụ Tseitin tạo hàng nghìn mệnh đề rời rạc trong Python thuần.
 13. **Hỏi:** *Kiểm tra tính hợp lệ của JSON đầu vào (`INVALID`) gồm những điều kiện nào?*
     **Đáp:** Kiểm tra `size` hợp lệ, phủ kín đúng $N^2$ ô không thiếu không trùng, số lượng ô khớp toán tử (`=` đúng 1 ô, `-`/`/` đúng 2 ô, `+`/`x` $\ge 2$ ô), và kiểm tra **liên thông trực giao** từng cage bằng **BFS**.
 14. **Hỏi:** *Khi dùng AI hỗ trợ đồ án, nhóm kiểm soát và xác minh tính chính xác bằng cách nào (quy tắc Mục 7)?*
-    **Đáp:** Mọi thuật toán (`cnf_encoder`, `dpll_solver`, `backtracking_solver`) đều tự cài đặt không gọi `PySAT`/`Z3`, có `checker.py` độc lập kiểm nghiệm từng lưới đầu ra, và có bộ `11` unit test kiểm tra đối chiếu chéo giữa hai thuật toán trên toàn bộ `13` puzzle.
+    **Đáp:** Mọi thuật toán (`cnf_encoder`, `dpll_solver`, `backtracking_solver`) đều tự cài đặt không gọi `PySAT`/`Z3`, có `checker.py` độc lập kiểm nghiệm từng lưới đầu ra, và có bộ `13` unit test kiểm tra đối chiếu chéo giữa hai thuật toán trên toàn bộ `13` puzzle.
 15. **Hỏi:** *Hướng cải tiến tiếp theo cho đồ án là gì?*
     **Đáp:** Nâng cấp `DPLL` lên **CDCL** (Slide 41: Conflict Analysis + Clause Learning + Two-Watched Literals + Non-chronological Backtracking) và nâng cấp `CSP` từ Forward Checking lên **MAC / AC-3** (Slide 23) để giải mượt các bàn $9\times 9$ trở lên.
+16. **Hỏi:** *Khi `_assign_literal` gặp mệnh đề rỗng giữa chừng, tại sao không được `return False` ngay?*
+    **Đáp:** Vì biến đã được đưa vào `trail`, và `_rollback` sẽ cộng lại `rem_count` cho **mọi** clause trong danh sách occurrence của biến đó. Nếu thoát sớm, các clause phía sau chưa bị trừ mà vẫn bị cộng khi hoàn tác ⇒ `rem_count` dư dần, `Unit Propagation` bỏ sót unit clause và phát hiện xung đột muộn (đáp án vẫn đúng nhưng số decisions tăng vọt, có thể TIMEOUT). Cách đúng: cập nhật hết danh sách, ghi nhận cờ xung đột rồi mới trả về. Test hồi quy `test_dpll_rollback_restores_clause_counters` kiểm tra mọi `rem_count`/`sat_count` trở về giá trị ban đầu sau khi quay lui về mức 0.

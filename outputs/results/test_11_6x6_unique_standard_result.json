@@ -246,11 +246,11 @@
         "base_vars": 216,
         "aux_vars": 79,
         "num_clauses": 2126,
-        "decisions": 717,
-        "propagations": 10678,
-        "backtracks": 707,
-        "time_ms": 1316.534,
-        "peak_ram_kb": 1190.62,
+        "decisions": 592,
+        "propagations": 8677,
+        "backtracks": 580,
+        "time_ms": 482.713,
+        "peak_ram_kb": 1178.83,
         "encoding_used": "auto",
         "notes": ""
       },
@@ -260,27 +260,256 @@
     },
     "DPLL (Forbidden-Tuple)": {
       "solver": "dpll",
-      "status": "TIMEOUT",
-      "uniqueness": "UNKNOWN",
-      "grid": null,
+      "status": "SAT",
+      "uniqueness": "UNIQUE",
+      "grid": [
+        [
+          2,
+          6,
+          3,
+          5,
+          1,
+          4
+        ],
+        [
+          3,
+          1,
+          4,
+          6,
+          5,
+          2
+        ],
+        [
+          6,
+          3,
+          1,
+          2,
+          4,
+          5
+        ],
+        [
+          1,
+          4,
+          5,
+          3,
+          2,
+          6
+        ],
+        [
+          5,
+          2,
+          6,
+          4,
+          3,
+          1
+        ],
+        [
+          4,
+          5,
+          2,
+          1,
+          6,
+          3
+        ]
+      ],
       "second_grid": null,
-      "verification": null,
+      "verification": {
+        "valid": true,
+        "row_ok": true,
+        "col_ok": true,
+        "cages_ok": true,
+        "cage_results": [
+          {
+            "id": "C0",
+            "op": "+",
+            "target": 10,
+            "values": [
+              3,
+              4,
+              3
+            ],
+            "ok": true
+          },
+          {
+            "id": "C1",
+            "op": "x",
+            "target": 40,
+            "values": [
+              4,
+              5,
+              2
+            ],
+            "ok": true
+          },
+          {
+            "id": "C2",
+            "op": "/",
+            "target": 3,
+            "values": [
+              3,
+              1
+            ],
+            "ok": true
+          },
+          {
+            "id": "C3",
+            "op": "+",
+            "target": 11,
+            "values": [
+              5,
+              6
+            ],
+            "ok": true
+          },
+          {
+            "id": "C4",
+            "op": "+",
+            "target": 13,
+            "values": [
+              5,
+              6,
+              2
+            ],
+            "ok": true
+          },
+          {
+            "id": "C5",
+            "op": "x",
+            "target": 24,
+            "values": [
+              1,
+              6,
+              4
+            ],
+            "ok": true
+          },
+          {
+            "id": "C6",
+            "op": "=",
+            "target": 2,
+            "values": [
+              2
+            ],
+            "ok": true
+          },
+          {
+            "id": "C7",
+            "op": "/",
+            "target": 2,
+            "values": [
+              6,
+              3
+            ],
+            "ok": true
+          },
+          {
+            "id": "C8",
+            "op": "=",
+            "target": 5,
+            "values": [
+              5
+            ],
+            "ok": true
+          },
+          {
+            "id": "C9",
+            "op": "+",
+            "target": 7,
+            "values": [
+              1,
+              2,
+              4
+            ],
+            "ok": true
+          },
+          {
+            "id": "C10",
+            "op": "+",
+            "target": 5,
+            "values": [
+              2,
+              3
+            ],
+            "ok": true
+          },
+          {
+            "id": "C11",
+            "op": "x",
+            "target": 18,
+            "values": [
+              6,
+              1,
+              3
+            ],
+            "ok": true
+          },
+          {
+            "id": "C12",
+            "op": "=",
+            "target": 4,
+            "values": [
+              4
+            ],
+            "ok": true
+          },
+          {
+            "id": "C13",
+            "op": "-",
+            "target": 3,
+            "values": [
+              4,
+              1
+            ],
+            "ok": true
+          },
+          {
+            "id": "C14",
+            "op": "+",
+            "target": 13,
+            "values": [
+              6,
+              5,
+              2
+            ],
+            "ok": true
+          },
+          {
+            "id": "C15",
+            "op": "=",
+            "target": 1,
+            "values": [
+              1
+            ],
+            "ok": true
+          },
+          {
+            "id": "C16",
+            "op": "=",
+            "target": 5,
+            "values": [
+              5
+            ],
+            "ok": true
+          }
+        ],
+        "errors": []
+      },
       "stats": {
         "num_vars": 216,
         "base_vars": 216,
         "aux_vars": 0,
-        "num_clauses": 2762,
-        "decisions": 13227,
-        "propagations": 55937,
-        "backtracks": 13154,
-        "time_ms": 15081.352,
-        "peak_ram_kb": 1040.67,
+        "num_clauses": 2763,
+        "decisions": 2568,
+        "propagations": 24209,
+        "backtracks": 2548,
+        "time_ms": 2149.852,
+        "peak_ram_kb": 1502.24,
         "encoding_used": "forbidden",
-        "notes": "Quá thời gian giải DPLL."
+        "notes": ""
       },
       "trace": [],
       "trace_truncated": false,
-      "error": "TIMEOUT sau 15.0s."
+      "error": ""
     },
     "DPLL (Selector/Tseitin)": {
       "solver": "dpll",
@@ -524,10 +753,10 @@
         "aux_vars": 101,
         "num_clauses": 2027,
         "decisions": 52,
-        "propagations": 1599,
+        "propagations": 1600,
         "backtracks": 43,
-        "time_ms": 111.795,
-        "peak_ram_kb": 1152.94,
+        "time_ms": 80.035,
+        "peak_ram_kb": 1144.97,
         "encoding_used": "selector",
         "notes": ""
       },
@@ -776,11 +1005,11 @@
         "base_vars": 216,
         "aux_vars": 79,
         "num_clauses": 2126,
-        "decisions": 717,
-        "propagations": 10678,
-        "backtracks": 707,
-        "time_ms": 1305.871,
-        "peak_ram_kb": 1192.99,
+        "decisions": 592,
+        "propagations": 8677,
+        "backtracks": 580,
+        "time_ms": 1355.692,
+        "peak_ram_kb": 1182.89,
         "encoding_used": "auto",
         "notes": ""
       },
@@ -1032,8 +1261,8 @@
         "decisions": 163,
         "propagations": 593,
         "backtracks": 127,
-        "time_ms": 30.617,
-        "peak_ram_kb": 60.86,
+        "time_ms": 32.966,
+        "peak_ram_kb": 62.94,
         "encoding_used": "csp_domains",
         "notes": ""
       },
