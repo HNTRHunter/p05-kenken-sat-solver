@@ -164,15 +164,16 @@ class _DPLLCore:
             self.sat_count[ci] += 1
             self.rem_count[ci] -= 1
 
+        conflict = False
         for ci in unsat_list:
             new_rem = self.rem_count[ci] - 1
             self.rem_count[ci] = new_rem
             if self.sat_count[ci] == 0:
                 if new_rem == 0:
-                    return False
-                if new_rem == 1:
+                    conflict = True  # keep updating so _rollback stays consistent
+                elif new_rem == 1:
                     unit_queue.append(ci)
-        return True
+        return not conflict
 
     def _rollback(self, trail_mark: int) -> None:
         """Undo variable assignments back to trail_mark."""

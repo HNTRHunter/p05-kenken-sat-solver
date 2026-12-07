@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import socket
 import sys
+import time
 import unittest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -145,6 +146,33 @@ class TestCNFEncodingAndSolvers(unittest.TestCase):
         self.assertGreater(len(cnf_forb.clauses), len(cnf_sel.clauses))
         self.assertEqual(cnf_forb.aux_vars, 0)
         self.assertGreater(cnf_sel.aux_vars, 0)
+
+    def test_dpll_rollback_restores_clause_counters(self) -> None:
+        """Regression: a conflict inside _assign_literal must not corrupt rem_count on rollback."""
+        from Source.dpll_solver import _DPLLCore
+
+        _, _, puz = load_and_validate_puzzle(TESTS_DIR / "test_11_6x6_unique_standard.json")
+        assert puz is not None
+        cnf = encode_puzzle_to_cnf(puz, encoding="forbidden")
+        core = _DPLLCore(
+            num_vars=cnf.num_vars,
+            base_vars=cnf.base_vars,
+            raw_clauses=cnf.clauses,
+            var_to_cell=cnf.var_to_cell,
+            var_names=cnf.var_names,
+            size=puz.size,
+            deadline=time.perf_counter() + 15.0,
+        )
+        self.assertTrue(core.solve())
+        self.assertGreater(core.backtracks, 0)  # conflicts actually happened
+        core._rollback(0)
+        for ci, cl in enumerate(core.clauses):
+            self.assertEqual(core.rem_count[ci], len(cl), f"clause {ci} rem_count drifted")
+            self.assertEqual(core.sat_count[ci], 0, f"clause {ci} sat_count drifted")
+
+        res = solve_kenken_dpll(puz, encoding="forbidden", check_unique=True, timeout=15.0)
+        self.assertEqual(res.status, "SAT")
+        self.assertEqual(res.uniqueness, "UNIQUE")
 
     def test_trace_recording(self) -> None:
         _, _, puz = load_and_validate_puzzle(TESTS_DIR / "test_05_4x4_unique_easy.json")

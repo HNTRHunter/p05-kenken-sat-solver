@@ -18,8 +18,8 @@
     "decisions": 6,
     "propagations": 63,
     "backtracks": 4,
-    "time_ms": 1.985,
-    "peak_ram_kb": 71.73,
+    "time_ms": 3.052,
+    "peak_ram_kb": 73.01,
     "notes": ""
   },
   {
@@ -41,8 +41,8 @@
     "decisions": 6,
     "propagations": 63,
     "backtracks": 4,
-    "time_ms": 1.8,
-    "peak_ram_kb": 66.24,
+    "time_ms": 2.546,
+    "peak_ram_kb": 70.04,
     "notes": ""
   },
   {
@@ -64,8 +64,8 @@
     "decisions": 0,
     "propagations": 67,
     "backtracks": 0,
-    "time_ms": 1.875,
-    "peak_ram_kb": 63.63,
+    "time_ms": 2.332,
+    "peak_ram_kb": 66.91,
     "notes": ""
   },
   {
@@ -87,8 +87,8 @@
     "decisions": 6,
     "propagations": 63,
     "backtracks": 4,
-    "time_ms": 1.994,
-    "peak_ram_kb": 66.88,
+    "time_ms": 2.994,
+    "peak_ram_kb": 70.05,
     "notes": ""
   },
   {
@@ -110,8 +110,8 @@
     "decisions": 18,
     "propagations": 16,
     "backtracks": 9,
-    "time_ms": 1.211,
-    "peak_ram_kb": 10.88,
+    "time_ms": 1.708,
+    "peak_ram_kb": 10.66,
     "notes": ""
   },
   {
@@ -133,8 +133,8 @@
     "decisions": 6,
     "propagations": 64,
     "backtracks": 4,
-    "time_ms": 1.738,
-    "peak_ram_kb": 65.01,
+    "time_ms": 2.581,
+    "peak_ram_kb": 68.12,
     "notes": ""
   },
   {
@@ -156,8 +156,8 @@
     "decisions": 6,
     "propagations": 64,
     "backtracks": 4,
-    "time_ms": 1.688,
-    "peak_ram_kb": 65.59,
+    "time_ms": 2.517,
+    "peak_ram_kb": 68.77,
     "notes": ""
   },
   {
@@ -179,8 +179,8 @@
     "decisions": 0,
     "propagations": 71,
     "backtracks": 0,
-    "time_ms": 1.603,
-    "peak_ram_kb": 65.4,
+    "time_ms": 2.276,
+    "peak_ram_kb": 68.56,
     "notes": ""
   },
   {
@@ -202,8 +202,8 @@
     "decisions": 6,
     "propagations": 64,
     "backtracks": 4,
-    "time_ms": 1.901,
-    "peak_ram_kb": 65.62,
+    "time_ms": 2.952,
+    "peak_ram_kb": 68.8,
     "notes": ""
   },
   {
@@ -225,8 +225,8 @@
     "decisions": 18,
     "propagations": 20,
     "backtracks": 9,
-    "time_ms": 1.312,
-    "peak_ram_kb": 11.84,
+    "time_ms": 1.504,
+    "peak_ram_kb": 9.88,
     "notes": ""
   },
   {
@@ -248,8 +248,8 @@
     "decisions": 9,
     "propagations": 96,
     "backtracks": 1,
-    "time_ms": 3.534,
-    "peak_ram_kb": 96.27,
+    "time_ms": 3.994,
+    "peak_ram_kb": 99.23,
     "notes": ""
   },
   {
@@ -271,8 +271,8 @@
     "decisions": 9,
     "propagations": 57,
     "backtracks": 1,
-    "time_ms": 1.888,
-    "peak_ram_kb": 60.46,
+    "time_ms": 2.551,
+    "peak_ram_kb": 63.65,
     "notes": ""
   },
   {
@@ -294,8 +294,8 @@
     "decisions": 9,
     "propagations": 96,
     "backtracks": 1,
-    "time_ms": 3.065,
-    "peak_ram_kb": 95.69,
+    "time_ms": 3.916,
+    "peak_ram_kb": 98.79,
     "notes": ""
   },
   {
@@ -317,8 +317,8 @@
     "decisions": 9,
     "propagations": 96,
     "backtracks": 1,
-    "time_ms": 3.301,
-    "peak_ram_kb": 95.73,
+    "time_ms": 5.221,
+    "peak_ram_kb": 98.84,
     "notes": ""
   },
   {
@@ -340,8 +340,8 @@
     "decisions": 24,
     "propagations": 33,
     "backtracks": 6,
-    "time_ms": 1.749,
-    "peak_ram_kb": 11.79,
+    "time_ms": 2.444,
+    "peak_ram_kb": 11.6,
     "notes": ""
   },
   {
@@ -363,8 +363,8 @@
     "decisions": 0,
     "propagations": 5,
     "backtracks": 0,
-    "time_ms": 1.613,
-    "peak_ram_kb": 44.87,
+    "time_ms": 1.952,
+    "peak_ram_kb": 47.7,
     "notes": ""
   },
   {
@@ -386,8 +386,8 @@
     "decisions": 0,
     "propagations": 5,
     "backtracks": 0,
-    "time_ms": 0.9,
-    "peak_ram_kb": 31.07,
+    "time_ms": 1.311,
+    "peak_ram_kb": 34.16,
     "notes": ""
   },
   {
@@ -409,8 +409,8 @@
     "decisions": 0,
     "propagations": 2,
     "backtracks": 0,
-    "time_ms": 1.611,
-    "peak_ram_kb": 42.24,
+    "time_ms": 1.79,
+    "peak_ram_kb": 45.34,
     "notes": ""
   },
   {
@@ -432,8 +432,8 @@
     "decisions": 0,
     "propagations": 5,
     "backtracks": 0,
-    "time_ms": 1.323,
-    "peak_ram_kb": 42.97,
+    "time_ms": 1.829,
+    "peak_ram_kb": 46.07,
     "notes": ""
   },
   {
@@ -455,8 +455,8 @@
     "decisions": 1,
     "propagations": 1,
     "backtracks": 1,
-    "time_ms": 0.372,
-    "peak_ram_kb": 3.97,
+    "time_ms": 0.284,
+    "peak_ram_kb": 3.98,
     "notes": ""
   },
   {
@@ -478,8 +478,8 @@
     "decisions": 0,
     "propagations": 155,
     "backtracks": 0,
-    "time_ms": 5.403,
-    "peak_ram_kb": 209.11,
+    "time_ms": 7.281,
+    "peak_ram_kb": 214.61,
     "notes": ""
   },
   {
@@ -499,10 +499,10 @@
     "aux_vars": 0,
     "clauses": 455,
     "decisions": 6,
-    "propagations": 141,
+    "propagations": 139,
     "backtracks": 4,
-    "time_ms": 6.369,
-    "peak_ram_kb": 236.98,
+    "time_ms": 8.619,
+    "peak_ram_kb": 237.59,
     "notes": ""
   },
   {
@@ -524,8 +524,8 @@
     "decisions": 0,
     "propagations": 168,
     "backtracks": 0,
-    "time_ms": 5.207,
-    "peak_ram_kb": 212.29,
+    "time_ms": 6.96,
+    "peak_ram_kb": 214.13,
     "notes": ""
   },
   {
@@ -547,8 +547,8 @@
     "decisions": 0,
     "propagations": 155,
     "backtracks": 0,
-    "time_ms": 5.569,
-    "peak_ram_kb": 209.35,
+    "time_ms": 7.059,
+    "peak_ram_kb": 210.77,
     "notes": ""
   },
   {
@@ -570,8 +570,8 @@
     "decisions": 32,
     "propagations": 46,
     "backtracks": 16,
-    "time_ms": 3.222,
-    "peak_ram_kb": 17.87,
+    "time_ms": 4.095,
+    "peak_ram_kb": 17.57,
     "notes": ""
   },
   {
@@ -593,8 +593,8 @@
     "decisions": 0,
     "propagations": 139,
     "backtracks": 0,
-    "time_ms": 5.604,
-    "peak_ram_kb": 195.53,
+    "time_ms": 6.457,
+    "peak_ram_kb": 197.03,
     "notes": ""
   },
   {
@@ -616,8 +616,8 @@
     "decisions": 0,
     "propagations": 128,
     "backtracks": 0,
-    "time_ms": 5.449,
-    "peak_ram_kb": 211.66,
+    "time_ms": 6.951,
+    "peak_ram_kb": 212.84,
     "notes": ""
   },
   {
@@ -639,8 +639,8 @@
     "decisions": 0,
     "propagations": 156,
     "backtracks": 0,
-    "time_ms": 4.799,
-    "peak_ram_kb": 198.86,
+    "time_ms": 6.187,
+    "peak_ram_kb": 200.74,
     "notes": ""
   },
   {
@@ -662,8 +662,8 @@
     "decisions": 0,
     "propagations": 139,
     "backtracks": 0,
-    "time_ms": 5.31,
-    "peak_ram_kb": 196.35,
+    "time_ms": 6.318,
+    "peak_ram_kb": 197.88,
     "notes": ""
   },
   {
@@ -685,8 +685,8 @@
     "decisions": 32,
     "propagations": 36,
     "backtracks": 16,
-    "time_ms": 2.377,
-    "peak_ram_kb": 19.38,
+    "time_ms": 3.637,
+    "peak_ram_kb": 18.47,
     "notes": ""
   },
   {
@@ -708,8 +708,8 @@
     "decisions": 27,
     "propagations": 301,
     "backtracks": 1,
-    "time_ms": 23.094,
-    "peak_ram_kb": 431.0,
+    "time_ms": 27.177,
+    "peak_ram_kb": 429.58,
     "notes": ""
   },
   {
@@ -731,8 +731,8 @@
     "decisions": 49,
     "propagations": 86,
     "backtracks": 1,
-    "time_ms": 12.878,
-    "peak_ram_kb": 199.27,
+    "time_ms": 15.444,
+    "peak_ram_kb": 200.66,
     "notes": ""
   },
   {
@@ -754,8 +754,8 @@
     "decisions": 27,
     "propagations": 301,
     "backtracks": 1,
-    "time_ms": 20.847,
-    "peak_ram_kb": 431.96,
+    "time_ms": 26.668,
+    "peak_ram_kb": 431.23,
     "notes": ""
   },
   {
@@ -777,8 +777,8 @@
     "decisions": 27,
     "propagations": 301,
     "backtracks": 1,
-    "time_ms": 31.948,
-    "peak_ram_kb": 432.01,
+    "time_ms": 56.796,
+    "peak_ram_kb": 431.28,
     "notes": ""
   },
   {
@@ -800,8 +800,8 @@
     "decisions": 40,
     "propagations": 83,
     "backtracks": 8,
-    "time_ms": 6.882,
-    "peak_ram_kb": 31.2,
+    "time_ms": 9.69,
+    "peak_ram_kb": 29.43,
     "notes": ""
   },
   {
@@ -821,10 +821,10 @@
     "aux_vars": 41,
     "clauses": 1007,
     "decisions": 46,
-    "propagations": 1014,
+    "propagations": 1023,
     "backtracks": 37,
-    "time_ms": 29.314,
-    "peak_ram_kb": 572.78,
+    "time_ms": 38.126,
+    "peak_ram_kb": 569.13,
     "notes": ""
   },
   {
@@ -837,17 +837,17 @@
     "solver": "dpll",
     "encoding": "forbidden",
     "status": "SAT",
-    "uniqueness": "UNKNOWN",
+    "uniqueness": "UNIQUE",
     "verified": true,
     "vars": 125,
     "base_vars": 125,
     "aux_vars": 0,
     "clauses": 1274,
-    "decisions": 28704,
-    "propagations": 70283,
-    "backtracks": 28623,
-    "time_ms": 15039.108,
-    "peak_ram_kb": 734.21,
+    "decisions": 1191,
+    "propagations": 10180,
+    "backtracks": 1166,
+    "time_ms": 505.699,
+    "peak_ram_kb": 713.69,
     "notes": ""
   },
   {
@@ -867,10 +867,10 @@
     "aux_vars": 55,
     "clauses": 989,
     "decisions": 48,
-    "propagations": 990,
+    "propagations": 992,
     "backtracks": 41,
-    "time_ms": 167.431,
-    "peak_ram_kb": 577.73,
+    "time_ms": 37.397,
+    "peak_ram_kb": 575.28,
     "notes": ""
   },
   {
@@ -890,10 +890,10 @@
     "aux_vars": 41,
     "clauses": 1007,
     "decisions": 46,
-    "propagations": 1014,
+    "propagations": 1023,
     "backtracks": 37,
-    "time_ms": 241.572,
-    "peak_ram_kb": 574.65,
+    "time_ms": 76.399,
+    "peak_ram_kb": 572.19,
     "notes": ""
   },
   {
@@ -915,8 +915,8 @@
     "decisions": 74,
     "propagations": 174,
     "backtracks": 49,
-    "time_ms": 39.615,
-    "peak_ram_kb": 38.85,
+    "time_ms": 13.66,
+    "peak_ram_kb": 38.35,
     "notes": ""
   },
   {
@@ -936,10 +936,10 @@
     "aux_vars": 84,
     "clauses": 1216,
     "decisions": 52,
-    "propagations": 963,
+    "propagations": 962,
     "backtracks": 47,
-    "time_ms": 177.176,
-    "peak_ram_kb": 680.07,
+    "time_ms": 48.827,
+    "peak_ram_kb": 675.68,
     "notes": ""
   },
   {
@@ -958,11 +958,11 @@
     "base_vars": 125,
     "aux_vars": 0,
     "clauses": 1624,
-    "decisions": 130,
-    "propagations": 1439,
-    "backtracks": 124,
-    "time_ms": 277.666,
-    "peak_ram_kb": 937.23,
+    "decisions": 125,
+    "propagations": 1354,
+    "backtracks": 117,
+    "time_ms": 103.977,
+    "peak_ram_kb": 927.64,
     "notes": ""
   },
   {
@@ -984,8 +984,8 @@
     "decisions": 0,
     "propagations": 444,
     "backtracks": 0,
-    "time_ms": 93.905,
-    "peak_ram_kb": 636.11,
+    "time_ms": 25.9,
+    "peak_ram_kb": 631.9,
     "notes": ""
   },
   {
@@ -1005,10 +1005,10 @@
     "aux_vars": 84,
     "clauses": 1216,
     "decisions": 52,
-    "propagations": 963,
+    "propagations": 962,
     "backtracks": 47,
-    "time_ms": 267.784,
-    "peak_ram_kb": 684.12,
+    "time_ms": 103.656,
+    "peak_ram_kb": 679.73,
     "notes": ""
   },
   {
@@ -1030,8 +1030,8 @@
     "decisions": 56,
     "propagations": 150,
     "backtracks": 31,
-    "time_ms": 56.331,
-    "peak_ram_kb": 40.5,
+    "time_ms": 17.805,
+    "peak_ram_kb": 40.0,
     "notes": ""
   },
   {
@@ -1053,8 +1053,8 @@
     "decisions": 0,
     "propagations": 1,
     "backtracks": 0,
-    "time_ms": 171.43,
-    "peak_ram_kb": 1096.39,
+    "time_ms": 51.536,
+    "peak_ram_kb": 1085.91,
     "notes": ""
   },
   {
@@ -1076,8 +1076,8 @@
     "decisions": 0,
     "propagations": 1,
     "backtracks": 0,
-    "time_ms": 100.373,
-    "peak_ram_kb": 275.59,
+    "time_ms": 30.583,
+    "peak_ram_kb": 276.36,
     "notes": ""
   },
   {
@@ -1099,8 +1099,8 @@
     "decisions": 0,
     "propagations": 1,
     "backtracks": 0,
-    "time_ms": 207.888,
-    "peak_ram_kb": 1068.12,
+    "time_ms": 52.768,
+    "peak_ram_kb": 1059.5,
     "notes": ""
   },
   {
@@ -1122,8 +1122,8 @@
     "decisions": 0,
     "propagations": 1,
     "backtracks": 0,
-    "time_ms": 188.076,
-    "peak_ram_kb": 1089.11,
+    "time_ms": 52.653,
+    "peak_ram_kb": 1079.68,
     "notes": ""
   },
   {
@@ -1145,8 +1145,8 @@
     "decisions": 0,
     "propagations": 0,
     "backtracks": 0,
-    "time_ms": 5.599,
-    "peak_ram_kb": 47.99,
+    "time_ms": 3.249,
+    "peak_ram_kb": 45.57,
     "notes": ""
   },
   {
@@ -1165,11 +1165,11 @@
     "base_vars": 216,
     "aux_vars": 79,
     "clauses": 2126,
-    "decisions": 717,
-    "propagations": 10678,
-    "backtracks": 707,
-    "time_ms": 1316.534,
-    "peak_ram_kb": 1190.62,
+    "decisions": 592,
+    "propagations": 8677,
+    "backtracks": 580,
+    "time_ms": 482.713,
+    "peak_ram_kb": 1178.83,
     "notes": ""
   },
   {
@@ -1181,19 +1181,19 @@
     "solver_label": "DPLL (Forbidden-Tuple)",
     "solver": "dpll",
     "encoding": "forbidden",
-    "status": "TIMEOUT",
-    "uniqueness": "UNKNOWN",
-    "verified": false,
+    "status": "SAT",
+    "uniqueness": "UNIQUE",
+    "verified": true,
     "vars": 216,
     "base_vars": 216,
     "aux_vars": 0,
-    "clauses": 2762,
-    "decisions": 13227,
-    "propagations": 55937,
-    "backtracks": 13154,
-    "time_ms": 15081.352,
-    "peak_ram_kb": 1040.67,
-    "notes": "TIMEOUT sau 15.0s."
+    "clauses": 2763,
+    "decisions": 2568,
+    "propagations": 24209,
+    "backtracks": 2548,
+    "time_ms": 2149.852,
+    "peak_ram_kb": 1502.24,
+    "notes": ""
   },
   {
     "puzzle": "test_11_6x6_unique_standard",
@@ -1212,10 +1212,10 @@
     "aux_vars": 101,
     "clauses": 2027,
     "decisions": 52,
-    "propagations": 1599,
+    "propagations": 1600,
     "backtracks": 43,
-    "time_ms": 111.795,
-    "peak_ram_kb": 1152.94,
+    "time_ms": 80.035,
+    "peak_ram_kb": 1144.97,
     "notes": ""
   },
   {
@@ -1234,11 +1234,11 @@
     "base_vars": 216,
     "aux_vars": 79,
     "clauses": 2126,
-    "decisions": 717,
-    "propagations": 10678,
-    "backtracks": 707,
-    "time_ms": 1305.871,
-    "peak_ram_kb": 1192.99,
+    "decisions": 592,
+    "propagations": 8677,
+    "backtracks": 580,
+    "time_ms": 1355.692,
+    "peak_ram_kb": 1182.89,
     "notes": ""
   },
   {
@@ -1260,8 +1260,8 @@
     "decisions": 163,
     "propagations": 593,
     "backtracks": 127,
-    "time_ms": 30.617,
-    "peak_ram_kb": 60.86,
+    "time_ms": 32.966,
+    "peak_ram_kb": 62.94,
     "notes": ""
   },
   {
@@ -1280,11 +1280,11 @@
     "base_vars": 216,
     "aux_vars": 90,
     "clauses": 2279,
-    "decisions": 324,
-    "propagations": 5936,
-    "backtracks": 310,
-    "time_ms": 294.757,
-    "peak_ram_kb": 1270.75,
+    "decisions": 244,
+    "propagations": 4157,
+    "backtracks": 230,
+    "time_ms": 263.64,
+    "peak_ram_kb": 1257.6,
     "notes": ""
   },
   {
@@ -1296,19 +1296,19 @@
     "solver_label": "DPLL (Forbidden-Tuple)",
     "solver": "dpll",
     "encoding": "forbidden",
-    "status": "TIMEOUT",
+    "status": "SAT",
     "uniqueness": "UNKNOWN",
-    "verified": false,
+    "verified": true,
     "vars": 216,
     "base_vars": 216,
     "aux_vars": 0,
-    "clauses": 4375,
-    "decisions": 14781,
-    "propagations": 47152,
-    "backtracks": 14705,
-    "time_ms": 15086.02,
-    "peak_ram_kb": 1748.8,
-    "notes": "TIMEOUT sau 15.0s."
+    "clauses": 4376,
+    "decisions": 11837,
+    "propagations": 114046,
+    "backtracks": 11763,
+    "time_ms": 15030.342,
+    "peak_ram_kb": 2516.0,
+    "notes": ""
   },
   {
     "puzzle": "test_12_6x6_hard_large_cages",
@@ -1327,10 +1327,10 @@
     "aux_vars": 128,
     "clauses": 2178,
     "decisions": 69,
-    "propagations": 2583,
+    "propagations": 2459,
     "backtracks": 64,
-    "time_ms": 128.494,
-    "peak_ram_kb": 1247.45,
+    "time_ms": 119.706,
+    "peak_ram_kb": 1236.88,
     "notes": ""
   },
   {
@@ -1349,11 +1349,11 @@
     "base_vars": 216,
     "aux_vars": 90,
     "clauses": 2279,
-    "decisions": 324,
-    "propagations": 5936,
-    "backtracks": 310,
-    "time_ms": 693.951,
-    "peak_ram_kb": 1276.08,
+    "decisions": 244,
+    "propagations": 4157,
+    "backtracks": 230,
+    "time_ms": 728.81,
+    "peak_ram_kb": 1262.96,
     "notes": ""
   },
   {
@@ -1375,8 +1375,8 @@
     "decisions": 94,
     "propagations": 303,
     "backtracks": 58,
-    "time_ms": 52.658,
-    "peak_ram_kb": 57.65,
+    "time_ms": 42.273,
+    "peak_ram_kb": 60.19,
     "notes": ""
   },
   {
