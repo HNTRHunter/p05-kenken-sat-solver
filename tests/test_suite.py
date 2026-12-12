@@ -702,6 +702,26 @@ class TestCLIAndBenchmark(unittest.TestCase):
                 with (ROOT_DIR / "outputs/benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as existing:
                     self.assertEqual(next(csv.reader(actual)), next(csv.reader(existing)))
 
+            # Repeated runs returning TIMEOUT / mismatched status must not pollute median timing.
+            _, _, puz = load_and_validate_puzzle(TESTS_DIR / name)
+            assert puz is not None
+            base_csp = benchmark.solve_kenken_backtracking(puz, timeout=15.0, check_unique=True)
+            timed_ok_1 = benchmark.solve_kenken_backtracking(puz, timeout=15.0, check_unique=True)
+            timed_ok_1.stats.time_ms = 2.0
+            timed_timeout = benchmark.solve_kenken_backtracking(puz, timeout=15.0, check_unique=True)
+            timed_timeout.status = "TIMEOUT"
+            timed_timeout.uniqueness = "N/A"
+            timed_timeout.stats.time_ms = 15000.0
+            timed_ok_2 = benchmark.solve_kenken_backtracking(puz, timeout=15.0, check_unique=True)
+            timed_ok_2.stats.time_ms = 4.0
+            csp_runs = iter([base_csp, timed_ok_1, timed_timeout, timed_ok_2])
+            with patch("Source.benchmark.solve_kenken_backtracking", side_effect=lambda *a, **kw: next(csp_runs)):
+                rows2 = run_benchmark(fixtures, outputs, make_charts=False, repeat=3)
+            csp_row = next(r for r in rows2 if r["solver"] == "backtracking")
+            self.assertEqual(csp_row["status"], "SAT")
+            self.assertEqual(csp_row["time_ms"], 3.0)
+            self.assertIn("2/3 lần", csp_row["notes"])
+
     def test_memory_tracing_can_be_switched_off_for_timing(self) -> None:
         _, _, puz = load_and_validate_puzzle(TESTS_DIR / "test_01_3x3_pdf_sample.json")
         assert puz is not None

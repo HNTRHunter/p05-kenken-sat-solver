@@ -1,0 +1,129 @@
+{
+  "puzzle": "test_14_6x6_unsat_deep_branching",
+  "size": 6,
+  "num_cages": 16,
+  "expected_status": "UNSAT",
+  "expected_uniqueness": "N/A",
+  "runs": {
+    "DPLL (Auto)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 301,
+        "base_vars": 216,
+        "aux_vars": 85,
+        "num_clauses": 2096,
+        "decisions": 342,
+        "propagations": 5500,
+        "backtracks": 342,
+        "time_ms": 173.465,
+        "peak_ram_kb": 779.65,
+        "encoding_used": "auto",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Forbidden-Tuple)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 216,
+        "base_vars": 216,
+        "aux_vars": 0,
+        "num_clauses": 3394,
+        "decisions": 2288,
+        "propagations": 21489,
+        "backtracks": 2288,
+        "time_ms": 1159.501,
+        "peak_ram_kb": 1253.34,
+        "encoding_used": "forbidden",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Selector/Tseitin)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 315,
+        "base_vars": 216,
+        "aux_vars": 99,
+        "num_clauses": 2031,
+        "decisions": 52,
+        "propagations": 1529,
+        "backtracks": 52,
+        "time_ms": 52.737,
+        "peak_ram_kb": 765.09,
+        "encoding_used": "selector",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "DPLL (Auto + PureLit)": {
+      "solver": "dpll",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 301,
+        "base_vars": 216,
+        "aux_vars": 85,
+        "num_clauses": 2096,
+        "decisions": 342,
+        "propagations": 5500,
+        "backtracks": 342,
+        "time_ms": 502.291,
+        "peak_ram_kb": 783.42,
+        "encoding_used": "auto",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    },
+    "CSP Backtracking": {
+      "solver": "backtracking",
+      "status": "UNSAT",
+      "uniqueness": "N/A",
+      "grid": null,
+      "second_grid": null,
+      "verification": null,
+      "stats": {
+        "num_vars": 36,
+        "base_vars": 36,
+        "aux_vars": 0,
+        "num_clauses": 0,
+        "decisions": 46,
+        "propagations": 195,
+        "backtracks": 46,
+        "time_ms": 10.553,
+        "peak_ram_kb": 28.4,
+        "encoding_used": "csp_domains",
+        "notes": ""
+      },
+      "trace": [],
+      "trace_truncated": false,
+      "error": ""
+    }
+  }
+}

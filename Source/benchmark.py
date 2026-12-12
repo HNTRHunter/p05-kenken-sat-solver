@@ -7,7 +7,7 @@ from functools import partial
 import json
 from pathlib import Path
 from statistics import median
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 from .backtracking_solver import solve_kenken_backtracking
 from .dpll_solver import solve_kenken_dpll
@@ -16,13 +16,25 @@ from .solver_resources import memory_tracing
 from .validator import validate_puzzle_data
 
 
-def _timed_samples(run: Callable[[], SolveResult], repeat: int) -> List[float]:
-    """Re-run a solver ``repeat`` times without tracemalloc and return the timings."""
+def _timed_samples(
+    run: Callable[[], SolveResult],
+    repeat: int,
+    expected_status: str | None = None,
+    expected_uniqueness: str | None = None,
+) -> Tuple[List[float], int]:
+    """Re-run a solver ``repeat`` times without tracemalloc and keep consistent timings."""
     samples: List[float] = []
+    skipped = 0
     with memory_tracing(False):
         for _ in range(repeat):
-            samples.append(run().stats.time_ms)
-    return samples
+            sample = run()
+            status_ok = expected_status is None or sample.status == expected_status
+            uniq_ok = expected_uniqueness is None or sample.uniqueness == expected_uniqueness
+            if status_ok and uniq_ok and not sample.error:
+                samples.append(sample.stats.time_ms)
+            else:
+                skipped += 1
+    return samples, skipped
 
 
 def run_benchmark(
@@ -137,9 +149,21 @@ def run_benchmark(
             res = run()
             timing_note = ""
             if repeat > 1 and res.status in ("SAT", "UNSAT") and not res.error:
-                samples = _timed_samples(run, repeat)
-                res.stats.time_ms = round(median(samples), 3)
-                timing_note = f"time_ms = trung vị {repeat} lần chạy không bật tracemalloc"
+                samples, skipped = _timed_samples(
+                    run,
+                    repeat,
+                    expected_status=res.status,
+                    expected_uniqueness=res.uniqueness,
+                )
+                if samples:
+                    res.stats.time_ms = round(median(samples), 3)
+                    timing_note = (
+                        f"time_ms = trung vị {len(samples)}/{repeat} lần chạy không bật tracemalloc"
+                        if skipped
+                        else f"time_ms = trung vị {len(samples)} lần chạy không bật tracemalloc"
+                    )
+                else:
+                    timing_note = f"bỏ qua {skipped}/{repeat} lần chạy lặp không khớp trạng thái"
 
             verified = bool(res.verification and res.verification.get("valid"))
             row = {

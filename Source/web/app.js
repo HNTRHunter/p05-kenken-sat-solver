@@ -10,6 +10,7 @@
     selectedCell: null, // [r, c]
     lastResults: {},
     solveRequestSeq: 0,
+    checkRequestSeq: 0,
     activeTrack: "dpll",
     trace: [],
     traceIndex: 0,
@@ -157,7 +158,12 @@
     el.btnSolve.disabled = false;
   }
 
+  function invalidateCheckRequest() {
+    state.checkRequestSeq++;
+  }
+
   function loadPuzzleObject(raw, metaLabel = "") {
+    invalidateCheckRequest();
     state.currentRaw = raw;
     const n = Number(raw?.size) || 3;
     state.manualGrid = makeEmptyGrid(n);
@@ -478,6 +484,8 @@
   });
 
   el.btnClearGrid.addEventListener("click", () => {
+    invalidateSolveRequest();
+    invalidateCheckRequest();
     stopPlayback();
     const n = Number(state.currentRaw?.size) || 3;
     state.manualGrid = makeEmptyGrid(n);
@@ -493,10 +501,15 @@
       return;
     }
     const payloadJson = JSON.stringify(currentPuzzle);
-    const isCurrent = () => state.currentRaw === currentPuzzle;
+    const checkSeq = ++state.checkRequestSeq;
+    const gridSnapshot = JSON.stringify(state.manualGrid);
+    const isCurrentCheck = () =>
+      state.currentRaw === currentPuzzle &&
+      checkSeq === state.checkRequestSeq &&
+      JSON.stringify(state.manualGrid) === gridSnapshot;
     try {
       const data = await apiPost("/api/check", payloadJson, { grid: state.manualGrid });
-      if (!isCurrent()) return;
+      if (!isCurrentCheck()) return;
       if (data.status === "INVALID") {
         invalidateSolveRequest();
         showInvalidPuzzle(data.errors || []);
@@ -509,7 +522,7 @@
         setBanner(`Chưa khớp luật. ${(data.verification?.errors || []).slice(0, 2).join(" | ")}`, "is-warn");
       }
     } catch (err) {
-      if (isCurrent()) handleRequestError(err, "Không kiểm chứng được nghiệm");
+      if (isCurrentCheck()) handleRequestError(err, "Không kiểm chứng được nghiệm");
     }
   });
 
@@ -647,10 +660,24 @@
     if (state.selectedCell && state.currentRaw) {
       const n = Number(state.currentRaw.size) || 3;
       const [r, c] = state.selectedCell;
-      if (/^[1-9]$/.test(e.key) && Number(e.key) <= n) {
-        state.manualGrid[r][c] = Number(e.key);
-        renderBoard(state.manualGrid);
-      } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+      if (/^[0-9]$/.test(e.key)) {
+        const digit = Number(e.key);
+        const current = Number(state.manualGrid[r]?.[c]) || 0;
+        let nextVal = null;
+        if (digit === 0 && !(n >= 10 && current === 1)) {
+          nextVal = 0;
+        } else if (n >= 10 && current === 1 && current * 10 + digit <= n) {
+          nextVal = current * 10 + digit;
+        } else if (digit >= 1 && digit <= n) {
+          nextVal = digit;
+        }
+        if (nextVal !== null) {
+          invalidateCheckRequest();
+          state.manualGrid[r][c] = nextVal;
+          renderBoard(state.manualGrid);
+        }
+      } else if (e.key === "Backspace" || e.key === "Delete") {
+        invalidateCheckRequest();
         state.manualGrid[r][c] = 0;
         renderBoard(state.manualGrid);
       }

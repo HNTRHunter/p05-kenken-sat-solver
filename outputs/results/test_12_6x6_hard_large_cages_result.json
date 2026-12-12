@@ -233,8 +233,8 @@
         "decisions": 244,
         "propagations": 4157,
         "backtracks": 230,
-        "time_ms": 263.64,
-        "peak_ram_kb": 1257.6,
+        "time_ms": 177.99,
+        "peak_ram_kb": 1270.88,
         "encoding_used": "auto",
         "notes": ""
       },
@@ -245,7 +245,7 @@
     "DPLL (Forbidden-Tuple)": {
       "solver": "dpll",
       "status": "SAT",
-      "uniqueness": "UNKNOWN",
+      "uniqueness": "UNIQUE",
       "grid": [
         [
           6,
@@ -467,11 +467,11 @@
         "base_vars": 216,
         "aux_vars": 0,
         "num_clauses": 4376,
-        "decisions": 11837,
-        "propagations": 114046,
-        "backtracks": 11763,
-        "time_ms": 15030.342,
-        "peak_ram_kb": 2516.0,
+        "decisions": 16139,
+        "propagations": 157783,
+        "backtracks": 16106,
+        "time_ms": 10268.373,
+        "peak_ram_kb": 2550.84,
         "encoding_used": "forbidden",
         "notes": ""
       },
@@ -707,8 +707,8 @@
         "decisions": 69,
         "propagations": 2459,
         "backtracks": 64,
-        "time_ms": 119.706,
-        "peak_ram_kb": 1236.88,
+        "time_ms": 88.934,
+        "peak_ram_kb": 1248.87,
         "encoding_used": "selector",
         "notes": ""
       },
@@ -944,8 +944,8 @@
         "decisions": 244,
         "propagations": 4157,
         "backtracks": 230,
-        "time_ms": 728.81,
-        "peak_ram_kb": 1262.96,
+        "time_ms": 457.618,
+        "peak_ram_kb": 1276.19,
         "encoding_used": "auto",
         "notes": ""
       },
@@ -1181,8 +1181,8 @@
         "decisions": 94,
         "propagations": 303,
         "backtracks": 58,
-        "time_ms": 42.273,
-        "peak_ram_kb": 60.19,
+        "time_ms": 40.176,
+        "peak_ram_kb": 60.8,
         "encoding_used": "csp_domains",
         "notes": ""
       },
