@@ -482,16 +482,20 @@
     const n = Number(state.currentRaw?.size) || 3;
     state.manualGrid = makeEmptyGrid(n);
     renderBoard(state.manualGrid);
+    renderVerification(null);
     setBanner("Đã xóa trắng các giá trị trên bàn cờ.");
   });
 
   el.btnCheckManual.addEventListener("click", async () => {
-    const editor = readEditorJson();
-    if (!editor) return;
     const currentPuzzle = state.currentRaw;
-    const isCurrent = () => state.currentRaw === currentPuzzle && el.jsonEditor.value === editor.json;
+    if (!currentPuzzle) {
+      setBanner("Chưa có puzzle nào được nạp trên bàn cờ.", "is-warn");
+      return;
+    }
+    const payloadJson = JSON.stringify(currentPuzzle);
+    const isCurrent = () => state.currentRaw === currentPuzzle;
     try {
-      const data = await apiPost("/api/check", editor.json, { grid: state.manualGrid });
+      const data = await apiPost("/api/check", payloadJson, { grid: state.manualGrid });
       if (!isCurrent()) return;
       if (data.status === "INVALID") {
         invalidateSolveRequest();

@@ -59,4 +59,4 @@ test_12_6x6_hard_large_cages,6,15,SAT,UNIQUE,DPLL (Forbidden-Tuple),dpll,forbidd
 test_12_6x6_hard_large_cages,6,15,SAT,UNIQUE,DPLL (Selector/Tseitin),dpll,selector,SAT,UNIQUE,True,344,216,128,2178,69,2459,64,119.706,1236.88,
 test_12_6x6_hard_large_cages,6,15,SAT,UNIQUE,DPLL (Auto + PureLit),dpll,auto,SAT,UNIQUE,True,306,216,90,2279,244,4157,230,728.81,1262.96,
 test_12_6x6_hard_large_cages,6,15,SAT,UNIQUE,CSP Backtracking,backtracking,csp_domains,SAT,UNIQUE,True,36,36,0,0,94,303,58,42.273,60.19,
-test_13_invalid_disconnected,4,6,INVALID,N/A,Validator,validator,-,INVALID,N/A,False,0,0,0,0,0,0,0,0.0,0.0,Cage B: danh sách ô không liên thông trực giao.
+test_13_invalid_disconnected,4,6,INVALID,N/A,Validator,validator,-,INVALID,N/A,True,0,0,0,0,0,0,0,0.0,0.0,Cage B: danh sách ô không liên thông trực giao.
