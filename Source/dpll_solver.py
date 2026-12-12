@@ -129,11 +129,12 @@ class _DPLLCore:
         var_name: Optional[str] = None
         if var is not None:
             var_name = self.var_names.get(var, f"V{var}")
-            if var in self.var_to_cell and self.val[var] == 1:
+            if var in self.var_to_cell:
                 r, c, v = self.var_to_cell[var]
                 cell = (r, c)
                 value = v
-                snapshot = True
+                if self.val[var] == 1:
+                    snapshot = True
         self.trace.append(
             TraceEvent(
                 step=self._step_counter,
@@ -394,6 +395,7 @@ class _DPLLCore:
             if self.record_trace:
                 self._emit_trace(
                     kind="backtrack",
+                    var=var,
                     depth=depth,
                     detail=f"Quay lui từ {self.var_names.get(var, var)} = {'True' if branch_lit > 0 else 'False'}",
                     snapshot=True,
