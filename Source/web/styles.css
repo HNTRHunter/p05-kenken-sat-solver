@@ -104,6 +104,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.field-inline span {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-muted);
@@ -112,10 +115,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .field-inline select,
 .field-stack select {
   height: 34px;
-  padding: 0 8px;
+  line-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
