@@ -2,10 +2,41 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
-from .cage_utils import check_cage_values
 from .models import Puzzle
+
+
+def cage_arithmetic_ok(op: str, target: int, values: Sequence[int]) -> bool:
+    """Re-check one cage's arithmetic without reusing the CNF encoder's code.
+
+    The encoder enumerates cage tuples with ``cage_utils.check_cage_values``. If the
+    checker called that same function, a bug in it would corrupt the CNF and hide
+    itself during verification. This version is written separately and uses another
+    formulation: for ``-`` and ``/`` it compares the larger and smaller value instead
+    of testing both orders.
+    """
+    count = len(values)
+    if op == "=":
+        return count == 1 and values[0] == target
+    if op == "+":
+        total = 0
+        for value in values:
+            total += value
+        return count >= 2 and total == target
+    if op == "x":
+        product = 1
+        for value in values:
+            product *= value
+        return count >= 2 and product == target
+    if op in ("-", "/"):
+        if count != 2:
+            return False
+        big, small = max(values), min(values)
+        if op == "-":
+            return big - small == target
+        return small > 0 and big == small * target
+    return False
 
 
 def verify_solution(puzzle: Puzzle, grid: object) -> Dict[str, Any]:
@@ -52,7 +83,7 @@ def verify_solution(puzzle: Puzzle, grid: object) -> Dict[str, Any]:
         ok = (
             in_bounds
             and all(1 <= value <= n for value in vals)
-            and check_cage_values(cage.op, cage.target, vals)
+            and cage_arithmetic_ok(cage.op, cage.target, vals)
         )
         if not ok:
             cages_ok = False

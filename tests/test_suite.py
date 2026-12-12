@@ -6,6 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import csv
 from http.client import HTTPConnection
 from io import StringIO
+import itertools
 import json
 from pathlib import Path
 import socket
@@ -25,8 +26,12 @@ from main import main
 from Source import backtracking_solver, dpll_solver
 from Source.backtracking_solver import solve_kenken_backtracking
 from Source.benchmark import run_benchmark
-from Source.cage_utils import enumerate_forbidden_cage_tuples, enumerate_valid_cage_tuples
-from Source.checker import verify_solution
+from Source.cage_utils import (
+    check_cage_values,
+    enumerate_forbidden_cage_tuples,
+    enumerate_valid_cage_tuples,
+)
+from Source.checker import cage_arithmetic_ok, verify_solution
 from Source.cnf_encoder import build_blocking_clause, encode_puzzle_to_cnf
 from Source.dpll_solver import solve_kenken_dpll
 from Source.gui_server import (
@@ -83,6 +88,31 @@ class TestValidatorAndChecker(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIsNone(puz)
         self.assertGreaterEqual(len(errs), 2)
+
+
+    def test_checker_arithmetic_agrees_with_encoder_on_small_cases(self) -> None:
+        # Two separate implementations must agree everywhere; a bug in either one shows up here.
+        for op, lengths in (("=", (1, 2)), ("+", (1, 2, 3)), ("x", (1, 2, 3)), ("-", (1, 2, 3)), ("/", (1, 2, 3))):
+            for length in lengths:
+                for values in itertools.product(range(1, 5), repeat=length):
+                    for target in range(0, 65):
+                        with self.subTest(op=op, values=values, target=target):
+                            self.assertEqual(
+                                cage_arithmetic_ok(op, target, values),
+                                check_cage_values(op, target, values),
+                            )
+
+    def test_checker_does_not_rely_on_encoder_arithmetic(self) -> None:
+        _, _, puz = load_and_validate_puzzle(TESTS_DIR / "test_01_3x3_pdf_sample.json")
+        assert puz is not None
+        latin_but_wrong = [[2, 1, 3], [1, 3, 2], [3, 2, 1]]  # valid rows/cols, broken cages
+        self.assertFalse(verify_solution(puz, latin_but_wrong)["cages_ok"])
+        # Even if the encoder's cage arithmetic were broken, the checker must still say no.
+        with patch("Source.cage_utils.check_cage_values", return_value=True):
+            ver = verify_solution(puz, latin_but_wrong)
+        self.assertTrue(ver["row_ok"] and ver["col_ok"])
+        self.assertFalse(ver["cages_ok"])
+        self.assertFalse(ver["valid"])
 
 
 class TestCNFEncodingAndSolvers(unittest.TestCase):
@@ -271,7 +301,7 @@ class TestInputGuards(unittest.TestCase):
             [[1, 2], [2, "1"]], [[1, 2], [2, True]], [[1, 2], [2, 1.0]],
             [[1, 2], [2, {}]],
         ]
-        with patch("Source.checker.check_cage_values") as check_values:
+        with patch("Source.checker.cage_arithmetic_ok") as check_values:
             for grid in grids:
                 with self.subTest(grid=grid):
                     self.assertFalse(verify_solution(self.puzzle, grid)["valid"])
@@ -280,7 +310,7 @@ class TestInputGuards(unittest.TestCase):
     def test_checker_skips_out_of_range_values_in_cage_arithmetic(self) -> None:
         for invalid in (0, 3):
             with self.subTest(invalid=invalid):
-                with patch("Source.checker.check_cage_values", return_value=True) as check_values:
+                with patch("Source.checker.cage_arithmetic_ok", return_value=True) as check_values:
                     ver = verify_solution(self.puzzle, [[invalid, 2], [2, 1]])
                     self.assertFalse(ver["valid"])
                     self.assertFalse(ver["cage_results"][0]["ok"])
