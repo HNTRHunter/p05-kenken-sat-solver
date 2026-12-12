@@ -1,5 +1,7 @@
 # P05: KenKen SAT & Logic Puzzle Solver
 
+[![tests](https://github.com/HNTRHunter/p05-kenken-sat-solver/actions/workflows/tests.yml/badge.svg)](https://github.com/HNTRHunter/p05-kenken-sat-solver/actions/workflows/tests.yml)
+
 Đồ án môn **Nhập môn Trí tuệ Nhân tạo** — Mô hình hóa KenKen bằng Logic vị từ bậc nhất (`FOL`), Grounding sang dạng chuẩn hội (`CNF`), tự cài đặt bộ giải SAT `DPLL` từ đầu, đối chiếu với Baseline `CSP Backtracking` và phát triển giao diện trực quan hóa kèm **Trace Replay**.
 
 ## 1. Cấu trúc thư mục
@@ -81,6 +83,7 @@ python main.py solve tests/test_12_6x6_hard_large_cages.json --solver dpll --enc
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
+Bộ test cũng tự chạy trên GitHub Actions (Python 3.10 và 3.12) mỗi lần push hoặc mở pull request.
 
 ### Tái lập toàn bộ bảng thực nghiệm & biểu đồ
 ```powershell
