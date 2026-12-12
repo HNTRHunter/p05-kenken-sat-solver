@@ -39,12 +39,23 @@ def run_benchmark(
     ]
 
     for jf in json_files:
-        raw = json.loads(jf.read_text(encoding="utf-8"))
+        raw: Dict[str, Any] = {}
+        try:
+            parsed = json.loads(jf.read_text(encoding="utf-8"))
+            if not isinstance(parsed, dict):
+                raise ValueError("JSON gốc phải là một object.")
+            raw = parsed
+        except (OSError, ValueError, RecursionError) as exc:
+            ok, errs, puz = False, [f"Không đọc được puzzle: {exc}"], None
+        else:
+            try:
+                ok, errs, puz = validate_puzzle_data(raw, fallback_name=jf.stem)
+            except Exception as exc:
+                ok, errs, puz = False, [f"Lỗi khi kiểm tra cấu trúc puzzle: {exc}"], None
+
         meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
         expected_status = str(meta.get("expected_status") or "")
         expected_unique = str(meta.get("expected_uniqueness") or "")
-
-        ok, errs, puz = validate_puzzle_data(raw, fallback_name=jf.stem)
         if not ok or puz is None:
             rows.append(
                 {
@@ -58,7 +69,7 @@ def run_benchmark(
                     "encoding": "-",
                     "status": "INVALID",
                     "uniqueness": "N/A",
-                    "verified": False,
+                    "verified": expected_status == "INVALID",
                     "vars": 0,
                     "base_vars": 0,
                     "aux_vars": 0,

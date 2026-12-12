@@ -4,15 +4,15 @@ and basic cage-domain propagation."""
 from __future__ import annotations
 
 import time
-import tracemalloc
 from typing import Dict, List, Optional, Set, Tuple
 
 from .cage_utils import enumerate_valid_cage_tuples
 from .checker import verify_solution
 from .models import Cage, Cell, Grid, Puzzle, SolveResult, SolverStats, TraceEvent
+from .solver_resources import measure_solver, solver_deadline
 
 
-class _CSPTimeout(Exception):
+class _CSPTimeout(TimeoutError):
     """Internal signal raised when wall-clock timeout expires."""
 
 
@@ -31,6 +31,8 @@ class _CSPBacktracker:
         self.deadline = deadline
         self.record_trace = record_trace
         self.max_trace_steps = max_trace_steps
+        self._check_counter = 0
+        self._check_timeout(force=True)
 
         self.cell_to_cage: Dict[Cell, Cage] = puzzle.cell_to_cage_map()
         self.cell_index_in_cage: Dict[Cell, int] = {}
@@ -44,11 +46,12 @@ class _CSPBacktracker:
 
         # Node Consistency initialization from cage domains
         for cage in puzzle.cages:
-            tuples = enumerate_valid_cage_tuples(cage, self.n)
+            tuples = enumerate_valid_cage_tuples(cage, self.n, deadline=deadline)
             self.cage_valid_tuples[cage.id] = tuples
             if not tuples:
                 self.immediate_unsat = True
             for idx, cell in enumerate(cage.cells):
+                self._check_timeout(force=True)
                 self.cell_index_in_cage[cell] = idx
                 r, c = cell
                 allowed = {tup[idx] for tup in tuples}
@@ -59,7 +62,6 @@ class _CSPBacktracker:
         self.decisions = 0
         self.propagations = 0
         self.backtracks = 0
-        self._check_counter = 0
 
         self.trace: List[TraceEvent] = []
         self.trace_truncated = False
@@ -107,11 +109,11 @@ class _CSPBacktracker:
             )
         )
 
-    def _check_timeout(self) -> None:
+    def _check_timeout(self, force: bool = False) -> None:
         if self.deadline is None:
             return
         self._check_counter += 1
-        if (self._check_counter & 255) == 0 and time.perf_counter() >= self.deadline:
+        if (force or (self._check_counter & 255) == 0) and time.perf_counter() >= self.deadline:
             raise _CSPTimeout()
 
     def _select_mrv_degree_cell(self) -> Optional[Cell]:
@@ -184,6 +186,7 @@ class _CSPBacktracker:
         prev_tuples = self.cage_valid_tuples[cage.id]
         filtered_tuples: List[Tuple[int, ...]] = []
         for tup in prev_tuples:
+            self._check_timeout()
             ok = True
             for (cr, cc), tv in zip(cage.cells, tup):
                 if tv not in self.domains[cr][cc]:
@@ -203,6 +206,7 @@ class _CSPBacktracker:
         for idx, (cr, cc) in enumerate(cage.cells):
             if self.grid[cr][cc] != 0:
                 continue
+            self._check_timeout(force=True)
             supported = {tup[idx] for tup in filtered_tuples}
             to_prune = [v for v in self.domains[cr][cc] if v not in supported]
             for pv in to_prune:
@@ -231,6 +235,7 @@ class _CSPBacktracker:
 
     def search(self, max_solutions: int = 1) -> List[Grid]:
         """Search up to max_solutions grids."""
+        self._check_timeout(force=True)
         if self.immediate_unsat:
             self._emit_trace(
                 kind="unsat",
@@ -312,6 +317,7 @@ class _CSPBacktracker:
             return False
 
         dfs(0)
+        self._check_timeout(force=True)
         return solutions
 
 
@@ -322,112 +328,66 @@ def solve_kenken_backtracking(
     record_trace: bool = False,
 ) -> SolveResult:
     """Solve KenKen using baseline CSP Backtracking + Forward Checking + Cage Propagation."""
-    tracemalloc.start()
     t_start = time.perf_counter()
-    deadline = (t_start + timeout) if timeout and timeout > 0 else None
+    deadline = solver_deadline(t_start, timeout)
+    num_vars = puzzle.size ** 2
+    stats = SolverStats(num_vars=num_vars, base_vars=num_vars, encoding_used="csp_domains")
+    result = SolveResult(solver="backtracking", status="UNSAT", stats=stats)
+    bt: Optional[_CSPBacktracker] = None
+    bt2: Optional[_CSPBacktracker] = None
 
-    bt = _CSPBacktracker(puzzle=puzzle, deadline=deadline, record_trace=record_trace)
-    solutions: List[Grid] = []
-    timed_out = False
-
-    # First find 1 solution (recording trace), then optionally check 2nd solution
     try:
-        sol1 = bt.search(max_solutions=1)
-        solutions.extend(sol1)
-    except _CSPTimeout:
-        timed_out = True
+        with measure_solver(stats, t_start, deadline):
+            bt = _CSPBacktracker(puzzle=puzzle, deadline=deadline, record_trace=record_trace)
+            solutions = bt.search(max_solutions=1)
+            if not solutions:
+                return result
 
-    if timed_out:
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        return SolveResult(
-            solver="backtracking",
-            status="TIMEOUT",
-            uniqueness="UNKNOWN" if check_unique else "N/A",
-            stats=SolverStats(
-                num_vars=puzzle.size * puzzle.size,
-                base_vars=puzzle.size * puzzle.size,
-                decisions=bt.decisions,
-                propagations=bt.propagations,
-                backtracks=bt.backtracks,
-                time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-                peak_ram_kb=round(peak / 1024.0, 2),
-                encoding_used="csp_domains",
-                notes="Quá thời gian giải CSP Backtracking.",
-            ),
-            trace=bt.trace,
-            trace_truncated=bt.trace_truncated,
-            error=f"TIMEOUT sau {timeout}s.",
-        )
+            first_grid = solutions[0]
+            result.verification = verify_solution(puzzle, first_grid)
+            if first_grid is None or not result.verification["valid"]:
+                result.status = "INVALID"
+                result.error = "Checker không xác nhận được nghiệm CSP Backtracking."
+                return result
 
-    if not solutions:
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        return SolveResult(
-            solver="backtracking",
-            status="UNSAT",
-            uniqueness="N/A",
-            stats=SolverStats(
-                num_vars=puzzle.size * puzzle.size,
-                base_vars=puzzle.size * puzzle.size,
-                decisions=bt.decisions,
-                propagations=bt.propagations,
-                backtracks=bt.backtracks,
-                time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-                peak_ram_kb=round(peak / 1024.0, 2),
-                encoding_used="csp_domains",
-            ),
-            trace=bt.trace,
-            trace_truncated=bt.trace_truncated,
-        )
+            result.status = "SAT"
+            result.grid = first_grid
+            if not check_unique:
+                return result
 
-    first_grid = solutions[0]
-    verification = verify_solution(puzzle, first_grid)
-    uniqueness = "N/A"
-    second_grid: Optional[Grid] = None
-
-    total_decisions = bt.decisions
-    total_propagations = bt.propagations
-    total_backtracks = bt.backtracks
-
-    if check_unique:
-        bt2 = _CSPBacktracker(puzzle=puzzle, deadline=deadline, record_trace=False)
-        try:
-            sols2 = bt2.search(max_solutions=2)
-            total_decisions += bt2.decisions
-            total_propagations += bt2.propagations
-            total_backtracks += bt2.backtracks
-            if len(sols2) >= 2:
-                uniqueness = "MULTIPLE"
-                second_grid = sols2[1]
+            result.uniqueness = "UNKNOWN"
+            bt2 = _CSPBacktracker(puzzle=puzzle, deadline=deadline)
+            candidates = bt2.search(max_solutions=2)
+            if len(candidates) >= 2:
+                second_grid = candidates[1] if candidates[0] == first_grid else candidates[0]
+                verification = verify_solution(puzzle, second_grid)
+                if second_grid is not None and second_grid != first_grid and verification["valid"]:
+                    result.second_grid = second_grid
+                    result.uniqueness = "MULTIPLE"
+                else:
+                    result.error = "Checker không xác nhận được nghiệm CSP thứ hai khác nghiệm đầu."
+            elif candidates == [first_grid]:
+                result.uniqueness = "UNIQUE"
             else:
-                uniqueness = "UNIQUE"
-        except _CSPTimeout:
-            uniqueness = "UNKNOWN"
-            total_decisions += bt2.decisions
-            total_propagations += bt2.propagations
-            total_backtracks += bt2.backtracks
+                result.error = "Lượt kiểm tra tính duy nhất không tìm lại được nghiệm CSP đầu tiên."
+    except (TimeoutError, MemoryError) as exc:
+        exhausted = "OUT_OF_MEMORY" if isinstance(exc, MemoryError) else "TIMEOUT"
+        result.error = str(exc) or (
+            "Hết bộ nhớ khi giải CSP Backtracking." if exhausted == "OUT_OF_MEMORY"
+            else f"TIMEOUT sau {timeout}s."
+        )
+        if result.status != "SAT":
+            result.status = exhausted
+            result.uniqueness = "UNKNOWN" if check_unique else "N/A"
+    finally:
+        for engine in (bt, bt2):
+            if engine is not None:
+                stats.decisions += engine.decisions
+                stats.propagations += engine.propagations
+                stats.backtracks += engine.backtracks
+        stats.notes = result.error
+        if bt is not None:
+            result.trace = bt.trace
+            result.trace_truncated = bt.trace_truncated
 
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-
-    return SolveResult(
-        solver="backtracking",
-        status="SAT",
-        uniqueness=uniqueness,
-        grid=first_grid,
-        second_grid=second_grid,
-        verification=verification,
-        stats=SolverStats(
-            num_vars=puzzle.size * puzzle.size,
-            base_vars=puzzle.size * puzzle.size,
-            decisions=total_decisions,
-            propagations=total_propagations,
-            backtracks=total_backtracks,
-            time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-            peak_ram_kb=round(peak / 1024.0, 2),
-            encoding_used="csp_domains",
-        ),
-        trace=bt.trace,
-        trace_truncated=bt.trace_truncated,
-    )
+    return result

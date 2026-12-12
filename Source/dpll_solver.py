@@ -5,15 +5,15 @@ from __future__ import annotations
 
 from collections import deque
 import time
-import tracemalloc
 from typing import Dict, List, Optional, Tuple
 
 from .checker import verify_solution
 from .cnf_encoder import CNFInstance, build_blocking_clause, encode_puzzle_to_cnf
 from .models import Grid, Puzzle, SolveResult, SolverStats, TraceEvent
+from .solver_resources import measure_solver, solver_deadline
 
 
-class _SolverTimeout(Exception):
+class _SolverTimeout(TimeoutError):
     """Internal signal raised when wall-clock timeout expires."""
 
 
@@ -42,11 +42,15 @@ class _DPLLCore:
         self.deadline = deadline
         self.record_trace = record_trace
         self.max_trace_steps = max_trace_steps
+        self._check_counter = 0
+        self._solution_depth = 0
+        self._check_timeout(force=True)
 
         # Preprocess clauses: deduplicate literals and drop tautologies
         self.clauses: List[List[int]] = []
         self.immediate_unsat = False
         for cl in raw_clauses:
+            self._check_timeout()
             seen: set[int] = set()
             tautology = False
             cleaned: List[int] = []
@@ -61,7 +65,8 @@ class _DPLLCore:
                 continue
             if not cleaned:
                 self.immediate_unsat = True
-                return
+                self.clauses.append(cleaned)
+                break
             self.clauses.append(cleaned)
 
         self.num_clauses = len(self.clauses)
@@ -71,6 +76,7 @@ class _DPLLCore:
         self.pos_occ: List[List[int]] = [[] for _ in range(num_vars + 1)]
         self.neg_occ: List[List[int]] = [[] for _ in range(num_vars + 1)]
         for ci, cl in enumerate(self.clauses):
+            self._check_timeout()
             for lit in cl:
                 if lit > 0:
                     self.pos_occ[lit].append(ci)
@@ -81,7 +87,6 @@ class _DPLLCore:
         self.decisions = 0
         self.propagations = 0
         self.backtracks = 0
-        self._check_counter = 0
 
         self.trace: List[TraceEvent] = []
         self.trace_truncated = False
@@ -92,6 +97,7 @@ class _DPLLCore:
                 kind="init",
                 depth=0,
                 detail=f"Khởi tạo DPLL với {num_vars} biến, {self.num_clauses} mệnh đề CNF.",
+                snapshot=True,
             )
 
     def _current_grid_snapshot(self) -> Grid:
@@ -109,10 +115,12 @@ class _DPLLCore:
         detail: str,
         var: Optional[int] = None,
         snapshot: bool = False,
+        terminal: bool = False,
     ) -> None:
         if not self.record_trace:
             return
-        if len(self.trace) >= self.max_trace_steps:
+        # Reserve space after the search log for the outcome and optional uniqueness summary.
+        if not terminal and len(self.trace) >= self.max_trace_steps:
             self.trace_truncated = True
             return
         self._step_counter += 1
@@ -139,11 +147,11 @@ class _DPLLCore:
             )
         )
 
-    def _check_timeout(self) -> None:
+    def _check_timeout(self, force: bool = False) -> None:
         if self.deadline is None:
             return
         self._check_counter += 1
-        if (self._check_counter & 511) == 0 and time.perf_counter() >= self.deadline:
+        if (force or (self._check_counter & 511) == 0) and time.perf_counter() >= self.deadline:
             raise _SolverTimeout()
 
     def _assign_literal(self, lit: int, unit_queue: deque[int]) -> bool:
@@ -195,7 +203,9 @@ class _DPLLCore:
                 return lit
         return None
 
-    def _propagate_units(self, unit_queue: deque[int], depth: int) -> bool:
+    def _propagate_units(
+        self, unit_queue: deque[int], depth: int, eliminate_pure: bool = True
+    ) -> bool:
         """Exhaustively propagate all unit clauses in queue; return False on conflict."""
         while unit_queue:
             self._check_timeout()
@@ -231,12 +241,14 @@ class _DPLLCore:
                     snapshot=True,
                 )
 
-        if self.use_pure_literal:
+        if self.use_pure_literal and eliminate_pure:
             # Optional Pure Literal Elimination matching Lecture Slide 39
             while True:
+                self._check_timeout(force=True)
                 pos_seen = [False] * (self.num_vars + 1)
                 neg_seen = [False] * (self.num_vars + 1)
                 for ci in range(self.num_clauses):
+                    self._check_timeout()
                     if self.sat_count[ci] > 0:
                         continue
                     for lit in self.clauses[ci]:
@@ -249,6 +261,7 @@ class _DPLLCore:
                             neg_seen[v] = True
                 pure_assigned = False
                 for v in range(1, self.num_vars + 1):
+                    self._check_timeout()
                     if self.val[v] != 0:
                         continue
                     if pos_seen[v] and not neg_seen[v]:
@@ -259,9 +272,8 @@ class _DPLLCore:
                         pure_assigned = True
                         if not self._assign_literal(-v, unit_queue):
                             return False
-                if unit_queue:
-                    if not self._propagate_units(unit_queue, depth):
-                        return False
+                if unit_queue and not self._propagate_units(unit_queue, depth, eliminate_pure=False):
+                    return False
                 if not pure_assigned:
                     break
         return True
@@ -273,7 +285,11 @@ class _DPLLCore:
         """
         min_rem = 10**9
         min_clauses: List[int] = []
+        next_check = 512
         for ci in range(self.num_clauses):
+            if ci == next_check:
+                self._check_timeout(force=True)
+                next_check += 512
             if self.sat_count[ci] == 0:
                 r = self.rem_count[ci]
                 if r == 0:
@@ -290,7 +306,11 @@ class _DPLLCore:
         # Score variables in shortest unsatisfied clauses (prefer base variables & high occurrence)
         pos_score: Dict[int, int] = {}
         neg_score: Dict[int, int] = {}
-        for ci in min_clauses:
+        next_check = 512
+        for idx, ci in enumerate(min_clauses):
+            if idx == next_check:
+                self._check_timeout(force=True)
+                next_check += 512
             for lit in self.clauses[ci]:
                 v = abs(lit)
                 if self.val[v] != 0:
@@ -317,31 +337,35 @@ class _DPLLCore:
         return -best_var
 
     def solve(self) -> bool:
-        """Run DPLL search; returns True if SAT, False if UNSAT, raises _SolverTimeout on timeout."""
-        if self.immediate_unsat:
-            return False
+        """Run DPLL search; raise _SolverTimeout if the deadline expires."""
+        self._check_timeout(force=True)
+        sat = False
+        if not self.immediate_unsat:
+            init_units: deque[int] = deque()
+            for ci in range(self.num_clauses):
+                self._check_timeout()
+                if self.rem_count[ci] == 1:
+                    init_units.append(ci)
+            sat = self._propagate_units(init_units, depth=0) and self._search(depth=0)
 
-        init_units: deque[int] = deque()
-        for ci in range(self.num_clauses):
-            if self.sat_count[ci] == 0 and self.rem_count[ci] == 1:
-                init_units.append(ci)
-
-        if not self._propagate_units(init_units, depth=0):
-            self._emit_trace(kind="unsat", depth=0, detail="Mâu thuẫn ngay ở mức Unit Propagation ban đầu.")
-            return False
-
-        return self._search(depth=0)
+        self._check_timeout(force=True)
+        self._emit_trace(
+            kind="solution" if sat else "unsat",
+            depth=self._solution_depth if sat else 0,
+            detail=(
+                "Tất cả các mệnh đề CNF đều thỏa mãn (SAT)."
+                if sat else "Không còn nhánh nào thỏa mãn (UNSAT)."
+            ),
+            snapshot=True,
+            terminal=True,
+        )
+        return sat
 
     def _search(self, depth: int) -> bool:
         self._check_timeout()
         lit = self._choose_branch_literal()
         if lit is None:
-            self._emit_trace(
-                kind="solution",
-                depth=depth,
-                detail="Tất cả các mệnh đề CNF đều thỏa mãn (SAT).",
-                snapshot=True,
-            )
+            self._solution_depth = depth
             return True
         if lit == 0:
             return False
@@ -350,29 +374,20 @@ class _DPLLCore:
         for idx, branch_lit in enumerate((lit, -lit)):
             self.decisions += 1
             trail_mark = len(self.trail)
+            q: deque[int] = deque()
+            assigned = self._assign_literal(branch_lit, q)
             if self.record_trace:
                 sign_str = "True" if branch_lit > 0 else "False"
                 vname = self.var_names.get(var, f"V{var}")
                 self._emit_trace(
                     kind="decide",
-                    var=var if branch_lit > 0 else None,
+                    var=var,
                     depth=depth + 1,
                     detail=f"{'Nhánh 1' if idx == 0 else 'Nhánh 2'}: Thử {vname} = {sign_str}",
                 )
 
-            q: deque[int] = deque()
-            if self._assign_literal(branch_lit, q) and self._propagate_units(q, depth + 1):
-                if branch_lit > 0 and var in self.var_to_cell and self.record_trace:
-                    r, c, val_num = self.var_to_cell[var]
-                    self._emit_trace(
-                        kind="decide",
-                        var=var,
-                        depth=depth + 1,
-                        detail=f"Gán quyết định ({r},{c}) = {val_num}",
-                        snapshot=True,
-                    )
-                if self._search(depth + 1):
-                    return True
+            if assigned and self._propagate_units(q, depth + 1) and self._search(depth + 1):
+                return True
 
             self._rollback(trail_mark)
             self.backtracks += 1
@@ -406,156 +421,88 @@ def solve_kenken_dpll(
     record_trace: bool = False,
 ) -> SolveResult:
     """Ground puzzle to CNF and solve with custom DPLL (+ optional blocking-clause uniqueness)."""
-    tracemalloc.start()
     t_start = time.perf_counter()
-    deadline = (t_start + timeout) if timeout and timeout > 0 else None
+    deadline = solver_deadline(t_start, timeout)
+    stats = SolverStats(encoding_used=encoding)
+    result = SolveResult(solver="dpll", status="UNSAT", stats=stats)
+    core: Optional[_DPLLCore] = None
+    core_2: Optional[_DPLLCore] = None
 
     try:
-        cnf: CNFInstance = encode_puzzle_to_cnf(puzzle, encoding=encoding)
-    except MemoryError as exc:
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        return SolveResult(
-            solver="dpll",
-            status="OUT_OF_MEMORY",
-            uniqueness="UNKNOWN" if check_unique else "N/A",
-            stats=SolverStats(
-                time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-                peak_ram_kb=round(peak / 1024.0, 2),
-                encoding_used=encoding,
-                notes=str(exc),
-            ),
-            error=str(exc),
-        )
+        with measure_solver(stats, t_start, deadline):
+            cnf: CNFInstance = encode_puzzle_to_cnf(puzzle, encoding=encoding, deadline=deadline)
+            stats.num_vars = cnf.num_vars
+            stats.base_vars = cnf.base_vars
+            stats.aux_vars = cnf.aux_vars
+            stats.num_clauses = len(cnf.clauses)
+            core = _DPLLCore(
+                cnf.num_vars, cnf.base_vars, cnf.clauses, cnf.var_to_cell, cnf.var_names,
+                puzzle.size, use_pure_literal, deadline, record_trace,
+            )
+            if not core.solve():
+                return result
 
-    core = _DPLLCore(
-        num_vars=cnf.num_vars,
-        base_vars=cnf.base_vars,
-        raw_clauses=cnf.clauses,
-        var_to_cell=cnf.var_to_cell,
-        var_names=cnf.var_names,
-        size=puzzle.size,
-        use_pure_literal=use_pure_literal,
-        deadline=deadline,
-        record_trace=record_trace,
-    )
+            first_grid = core.extract_grid()
+            result.verification = verify_solution(puzzle, first_grid)
+            if first_grid is None or not result.verification["valid"]:
+                result.status = "INVALID"
+                result.error = "Checker không xác nhận được nghiệm DPLL."
+                return result
 
-    try:
-        sat = core.solve()
-    except _SolverTimeout:
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        return SolveResult(
-            solver="dpll",
-            status="TIMEOUT",
-            uniqueness="UNKNOWN" if check_unique else "N/A",
-            stats=SolverStats(
-                num_vars=cnf.num_vars,
-                base_vars=cnf.base_vars,
-                aux_vars=cnf.aux_vars,
-                num_clauses=len(cnf.clauses),
-                decisions=core.decisions,
-                propagations=core.propagations,
-                backtracks=core.backtracks,
-                time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-                peak_ram_kb=round(peak / 1024.0, 2),
-                encoding_used=encoding,
-                notes="Quá thời gian giải DPLL.",
-            ),
-            trace=core.trace,
-            trace_truncated=core.trace_truncated,
-            error=f"TIMEOUT sau {timeout}s.",
-        )
+            result.status = "SAT"
+            result.grid = first_grid
+            if not check_unique:
+                return result
 
-    if not sat:
-        _, peak = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-        return SolveResult(
-            solver="dpll",
-            status="UNSAT",
-            uniqueness="N/A",
-            stats=SolverStats(
-                num_vars=cnf.num_vars,
-                base_vars=cnf.base_vars,
-                aux_vars=cnf.aux_vars,
-                num_clauses=len(cnf.clauses),
-                decisions=core.decisions,
-                propagations=core.propagations,
-                backtracks=core.backtracks,
-                time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-                peak_ram_kb=round(peak / 1024.0, 2),
-                encoding_used=encoding,
-            ),
-            trace=core.trace,
-            trace_truncated=core.trace_truncated,
-        )
-
-    first_grid = core.extract_grid()
-    verification = verify_solution(puzzle, first_grid) if first_grid is not None else {
-        "valid": False,
-        "errors": ["Không trích xuất đủ lưới nghiệm từ biến cơ sở."],
-    }
-
-    uniqueness = "N/A"
-    second_grid: Optional[Grid] = None
-    total_decisions = core.decisions
-    total_propagations = core.propagations
-    total_backtracks = core.backtracks
-    final_num_clauses = len(cnf.clauses)
-
-    if check_unique and first_grid is not None:
-        blocking_clause = build_blocking_clause(first_grid, puzzle.size)
-        clauses_2 = cnf.clauses + [blocking_clause]
-        final_num_clauses = len(clauses_2)
-        core_2 = _DPLLCore(
-            num_vars=cnf.num_vars,
-            base_vars=cnf.base_vars,
-            raw_clauses=clauses_2,
-            var_to_cell=cnf.var_to_cell,
-            var_names=cnf.var_names,
-            size=puzzle.size,
-            use_pure_literal=use_pure_literal,
-            deadline=deadline,
-            record_trace=False,
-        )
-        try:
-            sat_2 = core_2.solve()
-            total_decisions += core_2.decisions
-            total_propagations += core_2.propagations
-            total_backtracks += core_2.backtracks
-            if sat_2:
-                uniqueness = "MULTIPLE"
+            result.uniqueness = "UNKNOWN"
+            blocking_clause = build_blocking_clause(first_grid, puzzle.size)
+            clauses_2 = cnf.clauses + [blocking_clause]
+            stats.num_clauses = len(clauses_2)
+            core_2 = _DPLLCore(
+                cnf.num_vars, cnf.base_vars, clauses_2, cnf.var_to_cell, cnf.var_names,
+                puzzle.size, use_pure_literal, deadline,
+            )
+            if core_2.solve():
                 second_grid = core_2.extract_grid()
+                verification = verify_solution(puzzle, second_grid)
+                if second_grid is not None and second_grid != first_grid and verification["valid"]:
+                    result.second_grid = second_grid
+                    result.uniqueness = "MULTIPLE"
+                else:
+                    result.error = "Checker không xác nhận được nghiệm DPLL thứ hai khác nghiệm đầu."
             else:
-                uniqueness = "UNIQUE"
-        except _SolverTimeout:
-            uniqueness = "UNKNOWN"
-            total_decisions += core_2.decisions
-            total_propagations += core_2.propagations
-            total_backtracks += core_2.backtracks
+                result.uniqueness = "UNIQUE"
+    except (TimeoutError, MemoryError) as exc:
+        exhausted = "OUT_OF_MEMORY" if isinstance(exc, MemoryError) else "TIMEOUT"
+        result.error = str(exc) or (
+            "Hết bộ nhớ khi giải DPLL." if exhausted == "OUT_OF_MEMORY"
+            else f"TIMEOUT sau {timeout}s."
+        )
+        if result.status != "SAT":
+            result.status = exhausted
+            result.uniqueness = "UNKNOWN" if check_unique else "N/A"
+    finally:
+        for engine in (core, core_2):
+            if engine is not None:
+                stats.decisions += engine.decisions
+                stats.propagations += engine.propagations
+                stats.backtracks += engine.backtracks
+        stats.notes = result.error
+        if core is not None:
+            if result.status == "TIMEOUT":
+                core._emit_trace(
+                    kind="timeout", depth=0, detail=result.error, snapshot=True, terminal=True
+                )
+            elif result.status == "SAT" and check_unique:
+                core._emit_trace(
+                    kind="uniqueness",
+                    depth=0,
+                    detail=f"Blocking Clause · Kiểm tra tính duy nhất: {result.uniqueness}.",
+                    terminal=True,
+                )
+            result.trace = core.trace
+            result.trace_truncated = core.trace_truncated
+        elif record_trace and result.status == "TIMEOUT":
+            result.trace.append(TraceEvent(step=1, kind="timeout", detail=result.error))
 
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-
-    return SolveResult(
-        solver="dpll",
-        status="SAT",
-        uniqueness=uniqueness,
-        grid=first_grid,
-        second_grid=second_grid,
-        verification=verification,
-        stats=SolverStats(
-            num_vars=cnf.num_vars,
-            base_vars=cnf.base_vars,
-            aux_vars=cnf.aux_vars,
-            num_clauses=final_num_clauses,
-            decisions=total_decisions,
-            propagations=total_propagations,
-            backtracks=total_backtracks,
-            time_ms=round((time.perf_counter() - t_start) * 1000.0, 3),
-            peak_ram_kb=round(peak / 1024.0, 2),
-            encoding_used=encoding,
-        ),
-        trace=core.trace,
-        trace_truncated=core.trace_truncated,
-    )
+    return result

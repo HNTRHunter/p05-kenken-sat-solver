@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from itertools import product
 from math import prod
-from typing import Dict, List, Sequence, Tuple
+import time
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .models import Cage, Cell
 
@@ -79,10 +80,21 @@ def _latin_conflict_pairs(cells: Sequence[Cell]) -> List[Tuple[int, int]]:
     return pairs
 
 
+def check_encoding_deadline(deadline: Optional[float]) -> None:
+    if deadline is not None and time.perf_counter() >= deadline:
+        raise TimeoutError("Quá thời gian ở bước sinh tổ hợp / mã hóa CNF.")
+
+
+def _check_valid_tuple_limit(cage: Cage, count: int, limit: int) -> None:
+    if count > limit:
+        raise MemoryError(f"Cage {cage.id} vượt giới hạn {limit} tổ hợp hợp lệ.")
+
+
 def _enumerate_add_or_mul_recursive(
-    cage: Cage, size: int
+    cage: Cage, size: int, deadline: Optional[float] = None, max_valid_tuples: int = 200_000
 ) -> List[Tuple[int, ...]]:
-    """Pruned backtracking generator for larger + / x cages."""
+    """Enumerate larger + / x cages with pruning and resource limits."""
+    check_encoding_deadline(deadline)
     k = len(cage.cells)
     cells = cage.cells
     row_peers: List[List[int]] = [[] for _ in range(k)]
@@ -97,9 +109,12 @@ def _enumerate_add_or_mul_recursive(
     current = [0] * k
 
     def backtrack(idx: int, acc: int) -> None:
+        if deadline is not None:
+            check_encoding_deadline(deadline)
         rem = k - idx
         if idx == k:
             if acc == cage.target:
+                _check_valid_tuple_limit(cage, len(results) + 1, max_valid_tuples)
                 results.append(tuple(current))
             return
 
@@ -136,14 +151,18 @@ def _enumerate_add_or_mul_recursive(
     return results
 
 
-def enumerate_valid_cage_tuples(cage: Cage, size: int) -> List[Tuple[int, ...]]:
+def enumerate_valid_cage_tuples(
+    cage: Cage, size: int, deadline: Optional[float] = None, max_valid_tuples: int = 200_000
+) -> List[Tuple[int, ...]]:
     """Enumerate all locally Latin-consistent tuples satisfying cage arithmetic."""
+    check_encoding_deadline(deadline)
     k = len(cage.cells)
     op = cage.op
     target = cage.target
 
     if op == "=":
         if k == 1 and 1 <= target <= size:
+            _check_valid_tuple_limit(cage, 1, max_valid_tuples)
             return [(target,)]
         return []
 
@@ -153,10 +172,12 @@ def enumerate_valid_cage_tuples(cage: Cage, size: int) -> List[Tuple[int, ...]]:
         valid: List[Tuple[int, ...]] = []
         # 2 orthogonal cells are always in the same row or same column -> values must differ
         for a in range(1, size + 1):
+            check_encoding_deadline(deadline)
             for b in range(1, size + 1):
                 if a == b:
                     continue
                 if check_cage_values(op, target, (a, b)):
+                    _check_valid_tuple_limit(cage, len(valid) + 1, max_valid_tuples)
                     valid.append((a, b))
         return valid
 
@@ -164,17 +185,24 @@ def enumerate_valid_cage_tuples(cage: Cage, size: int) -> List[Tuple[int, ...]]:
         conflict_pairs = _latin_conflict_pairs(cage.cells)
         valid = []
         for tup in product(range(1, size + 1), repeat=k):
+            if deadline is not None:
+                check_encoding_deadline(deadline)
             if any(tup[i] == tup[j] for i, j in conflict_pairs):
                 continue
             if check_cage_values(op, target, tup):
+                _check_valid_tuple_limit(cage, len(valid) + 1, max_valid_tuples)
                 valid.append(tup)
         return valid
 
-    return _enumerate_add_or_mul_recursive(cage, size)
+    return _enumerate_add_or_mul_recursive(cage, size, deadline, max_valid_tuples)
 
 
 def enumerate_forbidden_cage_tuples(
-    cage: Cage, size: int, max_total_tuples: int = 120_000
+    cage: Cage,
+    size: int,
+    max_total_tuples: int = 120_000,
+    deadline: Optional[float] = None,
+    max_valid_tuples: int = 200_000,
 ) -> Tuple[List[Tuple[int, ...]], int]:
     """Enumerate locally Latin-consistent tuples that VIOLATE cage arithmetic.
 
@@ -183,6 +211,7 @@ def enumerate_forbidden_cage_tuples(
     logical equivalence while keeping CNF cleaner.
     Returns (forbidden_tuples, valid_count).
     """
+    check_encoding_deadline(deadline)
     k = len(cage.cells)
     total = size ** k
     if total > max_total_tuples:
@@ -194,10 +223,13 @@ def enumerate_forbidden_cage_tuples(
     forbidden: List[Tuple[int, ...]] = []
     valid_count = 0
     for tup in product(range(1, size + 1), repeat=k):
+        if deadline is not None:
+            check_encoding_deadline(deadline)
         if any(tup[i] == tup[j] for i, j in conflict_pairs):
             continue
         if check_cage_values(cage.op, cage.target, tup):
             valid_count += 1
+            _check_valid_tuple_limit(cage, valid_count, max_valid_tuples)
         else:
             forbidden.append(tup)
     return forbidden, valid_count

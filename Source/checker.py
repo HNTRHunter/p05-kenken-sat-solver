@@ -5,71 +5,55 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from .cage_utils import check_cage_values
-from .models import Grid, Puzzle
+from .models import Puzzle
 
 
-def verify_solution(puzzle: Puzzle, grid: Grid) -> Dict[str, Any]:
+def verify_solution(puzzle: Puzzle, grid: object) -> Dict[str, Any]:
     """Verify independently that a candidate grid satisfies all KenKen rules."""
     n = puzzle.size
     errors: List[str] = []
 
     if not isinstance(grid, list) or len(grid) != n:
+        errors.append(f"Lưới phải có đúng {n} hàng.")
+    else:
+        for r, row in enumerate(grid):
+            if not isinstance(row, list) or len(row) != n:
+                errors.append(f"Hàng {r} phải có đúng {n} phần tử.")
+            elif any(not isinstance(value, int) or isinstance(value, bool) for value in row):
+                errors.append(f"Hàng {r} chứa giá trị không phải số nguyên.")
+
+    if errors:
         return {
             "valid": False,
             "row_ok": False,
             "col_ok": False,
             "cages_ok": False,
             "cage_results": [],
-            "errors": [f"Số hàng phải là {n}, nhận được {len(grid) if isinstance(grid, list) else 'N/A'}."],
+            "errors": errors,
         }
 
     expected_set = set(range(1, n + 1))
     row_ok = True
     col_ok = True
-
-    for r in range(n):
-        row = grid[r]
-        if not isinstance(row, list) or len(row) != n:
-            row_ok = False
-            errors.append(f"Hàng {r} không đủ {n} phần tử.")
-            continue
-        if any(not isinstance(v, int) or isinstance(v, bool) or not (1 <= v <= n) for v in row):
-            row_ok = False
-            errors.append(f"Hàng {r} chứa giá trị ngoài miền 1..{n}: {row}.")
-            continue
+    for r, row in enumerate(grid):
         if set(row) != expected_set:
             row_ok = False
-            errors.append(f"Hàng {r} bị lặp hoặc thiếu số 1..{n}: {row}.")
-
-    if row_ok:
-        for c in range(n):
-            col_vals = [grid[r][c] for r in range(n)]
-            if set(col_vals) != expected_set:
-                col_ok = False
-                errors.append(f"Cột {c} bị lặp hoặc thiếu số 1..{n}: {col_vals}.")
-    else:
-        col_ok = False
+            errors.append(f"Hàng {r} phải chứa đủ các số từ 1 đến {n} đúng một lần.")
+    for c, column in enumerate(zip(*grid)):
+        if set(column) != expected_set:
+            col_ok = False
+            errors.append(f"Cột {c} phải chứa đủ các số từ 1 đến {n} đúng một lần.")
 
     cages_ok = True
     cage_results: List[Dict[str, Any]] = []
     for cage in puzzle.cages:
-        try:
-            vals = [grid[r][c] for r, c in cage.cells]
-        except Exception as exc:
-            cages_ok = False
-            errors.append(f"Không truy xuất được cage {cage.id}: {exc}")
-            cage_results.append(
-                {
-                    "id": cage.id,
-                    "op": cage.op,
-                    "target": cage.target,
-                    "values": [],
-                    "ok": False,
-                }
-            )
-            continue
-
-        ok = check_cage_values(cage.op, cage.target, vals)
+        in_bounds = all(0 <= r < n and 0 <= c < n for r, c in cage.cells)
+        vals = [grid[r][c] for r, c in cage.cells] if in_bounds else []
+        ok = (
+            in_bounds
+            and all(1 <= value <= n for value in vals)
+            and check_cage_values(cage.op, cage.target, vals)
+        )
         if not ok:
             cages_ok = False
             errors.append(

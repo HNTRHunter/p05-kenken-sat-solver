@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
-from .cage_utils import enumerate_forbidden_cage_tuples, enumerate_valid_cage_tuples
+from .cage_utils import (
+    check_encoding_deadline,
+    enumerate_forbidden_cage_tuples,
+    enumerate_valid_cage_tuples,
+)
 from .models import Cell, Grid, Puzzle
 
 
@@ -31,10 +35,25 @@ def base_var_id(size: int, r: int, c: int, v: int) -> int:
 
 def build_blocking_clause(grid: Grid, size: int) -> List[int]:
     """Negate a concrete grid assignment strictly over base variables X_{r,c,v}."""
+    if not isinstance(grid, list) or len(grid) != size or any(
+        not isinstance(row, list) or len(row) != size for row in grid
+    ):
+        raise ValueError(f"Lưới phải là danh sách {size}×{size}.")
+    if any(
+        not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= size
+        for row in grid
+        for value in row
+    ):
+        raise ValueError(f"Mọi ô phải là số nguyên trong miền 1..{size}.")
     return [-base_var_id(size, r, c, grid[r][c]) for r in range(size) for c in range(size)]
 
 
-def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
+def encode_puzzle_to_cnf(
+    puzzle: Puzzle,
+    encoding: str = "auto",
+    deadline: Optional[float] = None,
+    max_valid_tuples: int = 200_000,
+) -> CNFInstance:
     """Ground KenKen FOL axioms into CNF clauses.
 
     encoding options:
@@ -53,6 +72,7 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
     var_to_cell: Dict[int, Tuple[int, int, int]] = {}
     var_names: Dict[int, str] = {}
     for r in range(n):
+        check_encoding_deadline(deadline)
         for c in range(n):
             for v in range(1, n + 1):
                 vid = base_var_id(n, r, c, v)
@@ -63,6 +83,7 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
     cell_alo = 0
     cell_amo = 0
     for r in range(n):
+        check_encoding_deadline(deadline)
         for c in range(n):
             clauses.append([base_var_id(n, r, c, v) for v in range(1, n + 1)])
             cell_alo += 1
@@ -74,6 +95,7 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
     # 2. Row uniqueness: AtMostOne + AtLeastOne per (r, v)
     row_clauses = 0
     for r in range(n):
+        check_encoding_deadline(deadline)
         for v in range(1, n + 1):
             clauses.append([base_var_id(n, r, c, v) for c in range(n)])
             row_clauses += 1
@@ -85,6 +107,7 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
     # 3. Column uniqueness: AtMostOne + AtLeastOne per (c, v)
     col_clauses = 0
     for c in range(n):
+        check_encoding_deadline(deadline)
         for v in range(1, n + 1):
             clauses.append([base_var_id(n, r, c, v) for r in range(n)])
             col_clauses += 1
@@ -96,13 +119,16 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
     # 4. Cage constraints
     cage_clauses = 0
     for cage in puzzle.cages:
+        check_encoding_deadline(deadline)
         k = len(cage.cells)
         use_mode = encoding
         if encoding == "auto":
             use_mode = "forbidden" if k <= 2 else "selector"
 
         if use_mode == "forbidden":
-            forbidden_tuples, valid_count = enumerate_forbidden_cage_tuples(cage, n)
+            forbidden_tuples, valid_count = enumerate_forbidden_cage_tuples(
+                cage, n, deadline=deadline, max_valid_tuples=max_valid_tuples
+            )
             if valid_count == 0:
                 # Explicitly unsatisfiable cage
                 clauses.append([1])
@@ -110,6 +136,8 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
                 cage_clauses += 2
                 continue
             for tup in forbidden_tuples:
+                if deadline is not None:
+                    check_encoding_deadline(deadline)
                 clause = [
                     -base_var_id(n, r, c, v)
                     for (r, c), v in zip(cage.cells, tup)
@@ -118,7 +146,9 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
                 cage_clauses += 1
         else:
             # Selector / Tseitin encoding
-            valid_tuples = enumerate_valid_cage_tuples(cage, n)
+            valid_tuples = enumerate_valid_cage_tuples(
+                cage, n, deadline=deadline, max_valid_tuples=max_valid_tuples
+            )
             if not valid_tuples:
                 clauses.append([1])
                 clauses.append([-1])
@@ -133,6 +163,8 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
 
             selector_vars: List[int] = []
             for idx, tup in enumerate(valid_tuples):
+                if deadline is not None:
+                    check_encoding_deadline(deadline)
                 next_var += 1
                 s_var = next_var
                 selector_vars.append(s_var)
@@ -144,6 +176,7 @@ def encode_puzzle_to_cnf(puzzle: Puzzle, encoding: str = "auto") -> CNFInstance:
             clauses.append(selector_vars)
             cage_clauses += 1
 
+    check_encoding_deadline(deadline)
     return CNFInstance(
         size=n,
         num_vars=next_var,

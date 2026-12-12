@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -17,6 +18,21 @@ from Source.validator import load_and_validate_puzzle
 def _print_grid(grid: list[list[int]]) -> None:
     for row in grid:
         print("  [" + ", ".join(str(x) for x in row) + "]")
+
+
+def _finite_timeout(value: str) -> float:
+    timeout = float(value)
+    if not math.isfinite(timeout):
+        raise argparse.ArgumentTypeError("--timeout phải là số hữu hạn.")
+    return timeout
+
+
+def _write_result(path: str, payload: object) -> None:
+    if path:
+        out_path = Path(path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"Saved JSON result to {out_path}")
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
@@ -35,6 +51,7 @@ def _cmd_solve(args: argparse.Namespace) -> int:
     if not ok or puzzle is None:
         payload = {"status": "INVALID", "errors": errs}
         print(json.dumps(payload, ensure_ascii=False, indent=2))
+        _write_result(args.out, payload)
         return 1
 
     check_unique = args.mode == "check-unique"
@@ -67,6 +84,9 @@ def _cmd_solve(args: argparse.Namespace) -> int:
         if res.grid is not None:
             print("Grid:")
             _print_grid(res.grid)
+        if res.uniqueness == "MULTIPLE" and res.second_grid is not None:
+            print("Second grid:")
+            _print_grid(res.second_grid)
         if res.verification is not None:
             v = res.verification
             print(
@@ -85,13 +105,10 @@ def _cmd_solve(args: argparse.Namespace) -> int:
         print()
 
     if args.out:
-        out_path = Path(args.out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
         out_data = outputs[0].to_dict() if len(outputs) == 1 else [r.to_dict() for r in outputs]
-        out_path.write_text(json.dumps(out_data, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"Saved JSON result to {out_path}")
+        _write_result(args.out, out_data)
 
-    return 0
+    return int(any(res.status == "INVALID" for res in outputs))
 
 
 def _cmd_benchmark(args: argparse.Namespace) -> int:
@@ -135,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_solve.add_argument("--solver", choices=["dpll", "backtracking", "both"], default="both")
     p_solve.add_argument("--encoding", choices=["auto", "forbidden", "selector"], default="auto")
     p_solve.add_argument("--mode", choices=["find-one", "check-unique"], default="check-unique")
-    p_solve.add_argument("--timeout", type=float, default=15.0)
+    p_solve.add_argument("--timeout", type=_finite_timeout, default=15.0)
     p_solve.add_argument("--pure-literal", action="store_true", help="Enable Pure Literal Elimination in DPLL")
     p_solve.add_argument("--trace", action="store_true", help="Include step-by-step trace in JSON output")
     p_solve.add_argument("--out", default="", help="Optional path to save output JSON")
@@ -144,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench = sub.add_parser("benchmark", help="Run batch experiments on tests/")
     p_bench.add_argument("--tests-dir", default="tests")
     p_bench.add_argument("--outputs-dir", default="outputs")
-    p_bench.add_argument("--timeout", type=float, default=15.0)
+    p_bench.add_argument("--timeout", type=_finite_timeout, default=15.0)
     p_bench.add_argument("--charts", action="store_true", help="Generate matplotlib comparison charts")
     p_bench.set_defaults(func=_cmd_benchmark)
 

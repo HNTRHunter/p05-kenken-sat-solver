@@ -9,6 +9,7 @@
     manualGrid: [],
     selectedCell: null, // [r, c]
     lastResults: {},
+    solveRequestSeq: 0,
     activeTrack: "dpll",
     trace: [],
     traceIndex: 0,
@@ -51,9 +52,9 @@
     checkerBody: document.getElementById("checkerBody"),
   };
 
-  function setBanner(html, tone = "") {
+  function setBanner(message, tone = "") {
     el.statusBanner.className = "status-strip" + (tone ? ` ${tone}` : "");
-    el.statusBanner.innerHTML = html;
+    el.statusBanner.textContent = message;
   }
 
   function makeEmptyGrid(n) {
@@ -144,18 +145,28 @@
     }
   }
 
+  function clearResults() {
+    state.lastResults = {};
+    resetTraceUI();
+    renderMetrics({});
+    renderVerification(null);
+  }
+
+  function invalidateSolveRequest() {
+    state.solveRequestSeq++;
+    el.btnSolve.disabled = false;
+  }
+
   function loadPuzzleObject(raw, metaLabel = "") {
     state.currentRaw = raw;
     const n = Number(raw?.size) || 3;
     state.manualGrid = makeEmptyGrid(n);
     state.selectedCell = null;
-    state.lastResults = {};
-    resetTraceUI();
+    clearResults();
     renderBoard(state.manualGrid);
-    renderMetrics({});
-    renderVerification(null);
     el.jsonEditor.value = JSON.stringify(raw, null, 2);
     el.jsonErrorBox.classList.add("hidden");
+    el.jsonStatusLabel.textContent = "";
     el.puzzleMetaBadge.textContent = metaLabel || `${n}×${n} | ${(raw.cages || []).length} cages`;
   }
 
@@ -206,10 +217,10 @@
         }
       }
     }
-    if (gridSnap) {
-      state.manualGrid = gridSnap.map((row) => row.slice());
-    }
-    renderBoard(state.manualGrid, { cell: ev.cell, kind: ev.kind });
+    state.manualGrid = gridSnap
+      ? gridSnap.map((row) => row.slice())
+      : makeEmptyGrid(state.currentRaw.size);
+    renderBoard(state.manualGrid, { cell: ev.cell, kind: ev.kind === "uniqueness" ? "solution" : ev.kind });
 
     const rows = el.traceLog.querySelectorAll(".trace-row");
     rows.forEach((node, idx) => {
@@ -227,11 +238,13 @@
     el.tabReplayBt.classList.toggle("active", track === "backtracking");
 
     const res = state.lastResults[track];
-    if (!res || !Array.isArray(res.trace) || !res.trace.length) {
+    if (!res || res.status === "INVALID" || !Array.isArray(res.trace) || !res.trace.length) {
       resetTraceUI();
-      if (res && res.grid) {
-        state.manualGrid = res.grid.map((r) => r.slice());
-        renderBoard(state.manualGrid, { kind: "solution" });
+      if (res) {
+        state.manualGrid = res.grid
+          ? res.grid.map((row) => row.slice())
+          : makeEmptyGrid(state.currentRaw.size);
+        renderBoard(state.manualGrid, res.grid ? { kind: "solution" } : null);
       }
       renderVerification(res ? res.verification : null);
       return;
@@ -248,7 +261,7 @@
     el.btnPlayPause.disabled = false;
     el.btnNextStep.disabled = false;
     el.traceTruncatedNote.textContent = res.trace_truncated
-      ? `(Đã giới hạn log ở ${res.trace.length} bước đầu)`
+      ? `(Đã rút gọn danh sách bước)`
       : `(${res.trace.length} bước)`;
 
     el.traceLog.innerHTML = "";
@@ -269,7 +282,6 @@
     });
 
     renderVerification(res.verification || null);
-    // Start at step 0 or jump to final solution? Start at final step? Let user watch from start OR jump cleanly: start at last step if short? Actually starting at 0 or final? Let's start at final step so grid shows solution immediately, and pressing Play restarts from 0 if already at end!
     applyTraceStep(maxIdx);
   }
 
@@ -284,7 +296,7 @@
     if (st === "SAT" || st === "UNIQUE") return `<span class="pill pill-sat">${st}</span>`;
     if (st === "UNSAT" || st === "INVALID") return `<span class="pill pill-unsat">${st}</span>`;
     if (st === "MULTIPLE" || st === "TIMEOUT" || st === "UNKNOWN") return `<span class="pill pill-warn">${st}</span>`;
-    return `<span class="pill pill-neutral">${st || "N/A"}</span>`;
+    return `<span class="pill pill-neutral">${escapeHtml(st || "N/A")}</span>`;
   }
 
   function renderMetrics(results) {
@@ -313,6 +325,21 @@
         `;
       })
       .join("");
+
+    keys.forEach((key, index) => {
+      const res = results[key];
+      if (res.uniqueness !== "MULTIPLE" || !Array.isArray(res.second_grid)) return;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Nghiệm thứ hai";
+      const grid = document.createElement("code");
+      res.second_grid.forEach((row, r) => {
+        if (r > 0) grid.appendChild(document.createElement("br"));
+        grid.append(row.join(" "));
+      });
+      details.append(summary, grid);
+      el.metricsBody.rows[index].cells[2].appendChild(details);
+    });
   }
 
   function renderVerification(ver) {
@@ -329,26 +356,38 @@
         <tr>
           <td><strong>${escapeHtml(c.id)}</strong></td>
           <td>${escapeHtml(OP_SYMBOL[c.op] || c.op)}</td>
-          <td class="num">${c.target}</td>
-          <td><code>[${(c.values || []).join(", ")}]</code></td>
+          <td class="num">${escapeHtml(c.target)}</td>
+          <td><code>[${escapeHtml((c.values || []).join(", "))}]</code></td>
           <td>${c.ok ? '<span class="pill pill-sat">Đạt</span>' : '<span class="pill pill-unsat">Sai</span>'}</td>
         </tr>`
       )
       .join("");
   }
 
-  async function apiPost(url, payload) {
+  async function apiPost(url, puzzleJson, fields = {}) {
+    // Preserve numeric tokens so the server validates the original cage targets.
+    const entries = [
+      `"puzzle":${puzzleJson}`,
+      ...Object.entries(fields).map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`),
+    ];
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: `{${entries.join(",")}}`,
     });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      const error = new Error(data.error || `Yêu cầu thất bại (HTTP ${resp.status}).`);
+      error.status = data.status;
+      throw error;
+    }
     return resp.json();
   }
 
   async function initPuzzles() {
     try {
       const resp = await fetch("/api/puzzles");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       state.puzzles = data.puzzles || [];
       el.puzzleSelect.innerHTML = state.puzzles
@@ -358,6 +397,7 @@
         })
         .join("");
       if (state.puzzles.length > 0) {
+        invalidateSolveRequest();
         const first = state.puzzles[0];
         loadPuzzleObject(first.raw, `${first.size}×${first.size} | ${first.expected_status || "Preset"}`);
       }
@@ -366,25 +406,75 @@
     }
   }
 
-  function syncJsonToCurrentRaw() {
+  function readEditorJson() {
+    const json = el.jsonEditor.value;
     try {
-      const parsed = JSON.parse(el.jsonEditor.value);
-      state.currentRaw = parsed;
-      return parsed;
+      const raw = JSON.parse(json);
+      if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new Error("Dữ liệu bài toán phải là một JSON object.");
+      }
+      if (Array.isArray(raw.cages) && raw.cages.some((cage) => !Number.isSafeInteger(cage?.target))) {
+        throw new Error("Target của mỗi cage phải là số nguyên trong phạm vi biểu diễn chính xác.");
+      }
+      return { raw, json };
     } catch (err) {
-      setBanner(`Lỗi cú pháp JSON: ${err.message}`, "is-err");
-      el.jsonErrorBox.textContent = `Lỗi JSON: ${err.message}`;
-      el.jsonErrorBox.classList.remove("hidden");
+      invalidateSolveRequest();
+      showInvalidPuzzle([err.message]);
       return null;
     }
   }
 
+  function showInvalidPuzzle(errors) {
+    clearResults();
+    el.jsonStatusLabel.textContent = "INVALID";
+    el.jsonErrorBox.textContent = errors.join("\n");
+    el.jsonErrorBox.classList.remove("hidden");
+    setBanner(errors[0] || "Dữ liệu bài toán không hợp lệ.", "is-err");
+  }
+
+  async function validateEditorJson(apply = false) {
+    const editor = readEditorJson();
+    if (!editor) return;
+    const currentPuzzle = state.currentRaw;
+    const isCurrent = () => state.currentRaw === currentPuzzle && el.jsonEditor.value === editor.json;
+    try {
+      const res = await apiPost("/api/validate", editor.json);
+      if (!isCurrent()) return;
+      if (!res.valid) {
+        invalidateSolveRequest();
+        showInvalidPuzzle(res.errors || []);
+        return;
+      }
+      if (apply) {
+        invalidateSolveRequest();
+        loadPuzzleObject(editor.raw);
+      }
+      el.jsonErrorBox.classList.add("hidden");
+      el.jsonStatusLabel.textContent = `Hợp lệ (${res.size}×${res.size}, ${res.num_cages} cages)`;
+      setBanner(apply ? "Đã áp dụng bài toán lên bàn cờ." : "Bài toán hợp lệ.", "is-sat");
+    } catch (err) {
+      if (isCurrent()) handleRequestError(err, "Không kiểm tra được dữ liệu bài toán");
+    }
+  }
+
+  function handleRequestError(err, message) {
+    if (err.status === "INVALID") {
+      invalidateSolveRequest();
+      showInvalidPuzzle([err.message]);
+    } else {
+      setBanner(`${message}. ${err.message}`, "is-err");
+    }
+  }
+
   // EVENT HANDLERS
+  el.jsonEditor.addEventListener("input", invalidateSolveRequest);
+
   el.puzzleSelect.addEventListener("change", () => {
     const p = state.puzzles[Number(el.puzzleSelect.value)];
     if (!p) return;
+    invalidateSolveRequest();
     loadPuzzleObject(p.raw, `${p.size}×${p.size} | ${p.expected_status || "Preset"}`);
-    setBanner(`Đã nạp <strong>${escapeHtml(p.name)}</strong>. ${escapeHtml(p.description || "")}`);
+    setBanner(`Đã nạp ${p.name}. ${p.description || ""}`);
   });
 
   el.btnClearGrid.addEventListener("click", () => {
@@ -396,69 +486,58 @@
   });
 
   el.btnCheckManual.addEventListener("click", async () => {
-    const raw = syncJsonToCurrentRaw();
-    if (!raw) return;
-    const data = await apiPost("/api/check", { puzzle: raw, grid: state.manualGrid });
-    if (data.status === "INVALID") {
-      setBanner(`Input INVALID: ${escapeHtml((data.errors || []).join(" | "))}`, "is-err");
-      return;
-    }
-    renderVerification(data.verification);
-    if (data.verification?.valid) {
-      setBanner("Nghiệm tự điền <strong>HỢP LỆ</strong> toàn bộ hàng, cột và các cage!", "is-sat");
-    } else {
-      setBanner(`Chưa khớp luật: ${escapeHtml((data.verification?.errors || []).slice(0, 2).join(" | "))}`, "is-warn");
-    }
-  });
-
-  el.btnValidateJson.addEventListener("click", async () => {
-    const raw = syncJsonToCurrentRaw();
-    if (!raw) return;
-    const res = await apiPost("/api/validate", { puzzle: raw });
-    if (res.valid) {
-      el.jsonErrorBox.classList.add("hidden");
-      el.jsonStatusLabel.textContent = `Hợp lệ (${res.size}×${res.size}, ${res.num_cages} cages)`;
-      setBanner(`JSON hợp lệ (${res.size}×${res.size}).`, "is-sat");
-    } else {
-      el.jsonErrorBox.textContent = (res.errors || []).join("\n");
-      el.jsonErrorBox.classList.remove("hidden");
-      el.jsonStatusLabel.textContent = "INVALID";
-      setBanner(`Puzzle INVALID: ${escapeHtml((res.errors || [])[0] || "")}`, "is-err");
+    const editor = readEditorJson();
+    if (!editor) return;
+    const currentPuzzle = state.currentRaw;
+    const isCurrent = () => state.currentRaw === currentPuzzle && el.jsonEditor.value === editor.json;
+    try {
+      const data = await apiPost("/api/check", editor.json, { grid: state.manualGrid });
+      if (!isCurrent()) return;
+      if (data.status === "INVALID") {
+        invalidateSolveRequest();
+        showInvalidPuzzle(data.errors || []);
+        return;
+      }
+      renderVerification(data.verification);
+      if (data.verification?.valid) {
+        setBanner("Nghiệm tự điền hợp lệ cho tất cả hàng, cột và cage.", "is-sat");
+      } else {
+        setBanner(`Chưa khớp luật. ${(data.verification?.errors || []).slice(0, 2).join(" | ")}`, "is-warn");
+      }
+    } catch (err) {
+      if (isCurrent()) handleRequestError(err, "Không kiểm chứng được nghiệm");
     }
   });
 
-  el.btnApplyJson.addEventListener("click", () => {
-    const raw = syncJsonToCurrentRaw();
-    if (!raw) return;
-    loadPuzzleObject(raw);
-    setBanner("Đã áp dụng JSON lên bàn cờ.");
-  });
+  el.btnValidateJson.addEventListener("click", () => validateEditorJson());
+  el.btnApplyJson.addEventListener("click", () => validateEditorJson(true));
 
   el.btnSolve.addEventListener("click", async () => {
-    const raw = syncJsonToCurrentRaw();
-    if (!raw) return;
+    const editor = readEditorJson();
+    if (!editor) return;
+    const requestSeq = ++state.solveRequestSeq;
     stopPlayback();
     el.btnSolve.disabled = true;
-    setBanner("Đang grounding CNF và giải bài toán...");
+    setBanner("Đang giải bài toán...");
     try {
-      const res = await apiPost("/api/solve", {
-        puzzle: raw,
+      const res = await apiPost("/api/solve", editor.json, {
         solver: el.solverSelect.value,
         encoding: el.encodingSelect.value,
-        mode: el.modeSelect.value,
+        mode: el.modeSelect.value.replace("-", "_"),
         use_pure_literal: el.pureLiteralCheck.checked,
         timeout: 15.0,
         record_trace: true,
       });
+      if (requestSeq !== state.solveRequestSeq) return;
       if (res.status === "INVALID") {
-        renderMetrics({});
-        resetTraceUI();
-        setBanner(`STATUS = INVALID: ${escapeHtml((res.errors || []).join(" | "))}`, "is-err");
-        el.jsonErrorBox.textContent = (res.errors || []).join("\n");
-        el.jsonErrorBox.classList.remove("hidden");
+        showInvalidPuzzle(res.errors || []);
         return;
       }
 
+      if (JSON.stringify(editor.raw) !== JSON.stringify(state.currentRaw)) {
+        loadPuzzleObject(editor.raw);
+      }
+      el.jsonErrorBox.classList.add("hidden");
       state.lastResults = res.results || {};
       renderMetrics(state.lastResults);
 
@@ -467,17 +546,18 @@
 
       const mainRes = state.lastResults[preferredTrack];
       if (mainRes) {
-        const tone = mainRes.status === "SAT" ? "is-sat" : mainRes.status === "UNSAT" ? "is-err" : "is-warn";
-        const uniq = mainRes.uniqueness && mainRes.uniqueness !== "N/A" ? ` | Uniqueness: <strong>${mainRes.uniqueness}</strong>` : "";
+        const failed = mainRes.status === "UNSAT" || mainRes.status === "INVALID";
+        const tone = mainRes.status === "SAT" ? "is-sat" : failed ? "is-err" : "is-warn";
+        const uniq = mainRes.uniqueness && mainRes.uniqueness !== "N/A" ? ` | Uniqueness: ${mainRes.uniqueness}` : "";
         setBanner(
-          `Kết quả (${mainRes.solver.toUpperCase()}): <strong>${mainRes.status}</strong>${uniq} | Thời gian: ${mainRes.stats.time_ms} ms | Trace: ${mainRes.trace.length} bước.`,
+          `Kết quả (${mainRes.solver.toUpperCase()}): ${mainRes.status}${uniq} | Thời gian: ${mainRes.stats.time_ms} ms | Trace: ${mainRes.trace.length} bước.`,
           tone
         );
       }
     } catch (err) {
-      setBanner(`Lỗi khi gọi API giải: ${err}`, "is-err");
+      if (requestSeq === state.solveRequestSeq) handleRequestError(err, "Không giải được bài toán");
     } finally {
-      el.btnSolve.disabled = false;
+      if (requestSeq === state.solveRequestSeq) el.btnSolve.disabled = false;
     }
   });
 

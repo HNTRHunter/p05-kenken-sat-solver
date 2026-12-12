@@ -2,18 +2,30 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
+import csv
+from http.client import HTTPConnection
+from io import StringIO
 import json
 from pathlib import Path
 import socket
 import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
 import time
+import tracemalloc
 import unittest
+from unittest.mock import patch
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from main import main
+from Source import backtracking_solver, dpll_solver
 from Source.backtracking_solver import solve_kenken_backtracking
+from Source.benchmark import run_benchmark
+from Source.cage_utils import enumerate_forbidden_cage_tuples, enumerate_valid_cage_tuples
 from Source.checker import verify_solution
 from Source.cnf_encoder import build_blocking_clause, encode_puzzle_to_cnf
 from Source.dpll_solver import solve_kenken_dpll
@@ -24,6 +36,8 @@ from Source.gui_server import (
     handle_solve_request,
     handle_validate_request,
 )
+from Source.models import Cage, Puzzle, SolverStats
+from Source.solver_resources import measure_solver
 from Source.validator import load_and_validate_puzzle, validate_puzzle_data
 
 TESTS_DIR = ROOT_DIR / "tests"
@@ -235,6 +249,376 @@ class TestCNFEncodingAndSolvers(unittest.TestCase):
             if fallback_srv is not None:
                 fallback_srv.server_close()
             blocker.close()
+
+
+class TestInputGuards(unittest.TestCase):
+    def setUp(self) -> None:
+        self.raw = {
+            "size": 2,
+            "cages": [
+                {"id": "A", "op": "+", "target": 3, "cells": [[0, 0], [0, 1]]},
+                {"id": "B", "op": "+", "target": 3, "cells": [[1, 0], [1, 1]]},
+            ],
+        }
+        ok, errors, puzzle = validate_puzzle_data(self.raw)
+        self.assertTrue(ok, errors)
+        assert puzzle is not None
+        self.puzzle = puzzle
+
+    def test_checker_rejects_malformed_grids_before_cage_arithmetic(self) -> None:
+        grids = [
+            None, [[1, 2]], [[1, 2], [2]], [[1, 2], "21"],
+            [[1, 2], [2, "1"]], [[1, 2], [2, True]], [[1, 2], [2, 1.0]],
+            [[1, 2], [2, {}]],
+        ]
+        with patch("Source.checker.check_cage_values") as check_values:
+            for grid in grids:
+                with self.subTest(grid=grid):
+                    self.assertFalse(verify_solution(self.puzzle, grid)["valid"])
+            check_values.assert_not_called()
+
+    def test_checker_skips_out_of_range_values_in_cage_arithmetic(self) -> None:
+        for invalid in (0, 3):
+            with self.subTest(invalid=invalid):
+                with patch("Source.checker.check_cage_values", return_value=True) as check_values:
+                    ver = verify_solution(self.puzzle, [[invalid, 2], [2, 1]])
+                    self.assertFalse(ver["valid"])
+                    self.assertFalse(ver["cage_results"][0]["ok"])
+                    check_values.assert_called_once_with("+", 3, [2, 1])
+
+    def test_checker_evaluates_rows_and_columns_independently(self) -> None:
+        ver = verify_solution(self.puzzle, [[1, 1], [2, 2]])
+        self.assertFalse(ver["row_ok"])
+        self.assertTrue(ver["col_ok"])
+        ver = verify_solution(self.puzzle, [[1, 2], [1, 2]])
+        self.assertTrue(ver["row_ok"])
+        self.assertFalse(ver["col_ok"])
+
+    def test_blocking_clause_rejects_invalid_grid(self) -> None:
+        for grid in (
+            [[1, 2]], [[1, 2], [1]], [[1, 2], (2, 1)],
+            [[0, 2], [2, 1]], [[3, 2], [2, 1]], [[True, 2], [2, 1]],
+            [[1, 2], [2, "1"]],
+        ):
+            with self.subTest(grid=grid), self.assertRaises(ValueError):
+                build_blocking_clause(grid, self.puzzle.size)
+        self.assertEqual(build_blocking_clause([[1, 2], [2, 1]], 2), [-1, -4, -6, -7])
+
+    def test_tuple_limits_and_deadlines_are_enforced_in_all_encodings(self) -> None:
+        cage = self.puzzle.cages[0]
+        self.assertEqual(len(enumerate_valid_cage_tuples(cage, 2, max_valid_tuples=2)), 2)
+        for encoding in ("auto", "forbidden", "selector"):
+            with self.subTest(encoding=encoding), self.assertRaises(MemoryError):
+                encode_puzzle_to_cnf(self.puzzle, encoding, max_valid_tuples=1)
+        with self.assertRaises(TimeoutError):
+            encode_puzzle_to_cnf(self.puzzle, deadline=time.perf_counter() - 1)
+        for enumerate_tuples in (enumerate_valid_cage_tuples, enumerate_forbidden_cage_tuples):
+            with self.subTest(enumerator=enumerate_tuples.__name__):
+                with patch("Source.cage_utils.time.perf_counter", side_effect=[0.0, 1.0]):
+                    with self.assertRaisesRegex(TimeoutError, "sinh tổ hợp / mã hóa CNF"):
+                        enumerate_tuples(cage, 2, deadline=1.0)
+        large_cage = Cage("row", "+", 78, tuple((0, c) for c in range(12)))
+        with self.assertRaises(MemoryError):
+            enumerate_valid_cage_tuples(large_cage, 12, max_valid_tuples=4)
+
+
+class TestSolverHardening(unittest.TestCase):
+    def _fixture(self, name: str) -> Puzzle:
+        ok, errors, puzzle = load_and_validate_puzzle(TESTS_DIR / name)
+        self.assertTrue(ok, errors)
+        assert puzzle is not None
+        return puzzle
+
+    def test_large_cage_stops_cleanly_in_both_solvers(self) -> None:
+        ok, errors, puzzle = validate_puzzle_data({
+            "size": 12,
+            "cages": [
+                {"id": f"row_{r}", "op": "+", "target": 78, "cells": [[r, c] for c in range(12)]}
+                for r in range(12)
+            ],
+        })
+        self.assertTrue(ok, errors)
+        assert puzzle is not None
+        for solver in (solve_kenken_dpll, solve_kenken_backtracking):
+            with self.subTest(solver=solver.__name__):
+                result = solver(puzzle, check_unique=True, timeout=0.1)
+                self.assertIn(result.status, ("TIMEOUT", "OUT_OF_MEMORY"))
+                self.assertEqual(result.uniqueness, "UNKNOWN")
+                self.assertIsNone(result.grid)
+        self.assertEqual(solve_kenken_dpll(puzzle, encoding="forbidden").status, "OUT_OF_MEMORY")
+
+    def test_nonfinite_timeouts_are_rejected_by_both_solvers(self) -> None:
+        puzzle = self._fixture("test_01_3x3_pdf_sample.json")
+        for solver in (solve_kenken_dpll, solve_kenken_backtracking):
+            for timeout in (float("nan"), float("inf"), -float("inf")):
+                with self.subTest(solver=solver.__name__, timeout=timeout), self.assertRaises(ValueError):
+                    solver(puzzle, timeout=timeout)
+
+    def test_resources_are_handled_during_initialization_and_search_of_either_pass(self) -> None:
+        puzzle = self._fixture("test_01_3x3_pdf_sample.json")
+        configurations = (
+            (dpll_solver, "_DPLLCore", "solve", solve_kenken_dpll),
+            (backtracking_solver, "_CSPBacktracker", "search", solve_kenken_backtracking),
+        )
+        for module, class_name, method_name, solver in configurations:
+            engine = getattr(module, class_name)
+            for stage, owner, name in (
+                ("initialization", module, class_name),
+                ("search", engine, method_name),
+            ):
+                original = getattr(owner, name)
+                for fail_on in (1, 2):
+                    for failure, status in ((TimeoutError, "TIMEOUT"), (MemoryError, "OUT_OF_MEMORY")):
+                        with self.subTest(solver=solver.__name__, stage=stage, fail_on=fail_on, failure=failure):
+                            def fail_pass(*args, **kwargs):
+                                if mocked.call_count == fail_on:
+                                    raise failure("Injected resource limit")
+                                return original(*args, **kwargs)
+
+                            with patch.object(
+                                owner, name, autospec=True, side_effect=fail_pass
+                            ) as mocked:
+                                result = solver(puzzle, check_unique=True, record_trace=True)
+                            self.assertEqual(result.uniqueness, "UNKNOWN")
+                            self.assertIn("Injected resource limit", result.stats.notes)
+                            if fail_on == 1:
+                                self.assertEqual(result.status, status)
+                                self.assertIsNone(result.grid)
+                                if solver is solve_kenken_dpll and status == "TIMEOUT":
+                                    self.assertEqual(result.trace[-1].kind, "timeout")
+                            else:
+                                self.assertEqual(result.status, "SAT")
+                                self.assertTrue(verify_solution(puzzle, result.grid)["valid"])
+                                self.assertIsNone(result.second_grid)
+                                if solver is solve_kenken_dpll:
+                                    self.assertIn("UNKNOWN", result.trace[-1].detail)
+
+    def test_invalid_first_grid_is_never_reported_sat(self) -> None:
+        puzzle = self._fixture("test_01_3x3_pdf_sample.json")
+        with patch.object(dpll_solver._DPLLCore, "extract_grid", return_value=None):
+            result = solve_kenken_dpll(puzzle, check_unique=True)
+        self.assertEqual(result.status, "INVALID")
+        self.assertIsNone(result.grid)
+        self.assertFalse(result.verification["valid"])
+
+        with patch.object(backtracking_solver._CSPBacktracker, "search", return_value=[[[1]]]):
+            result = solve_kenken_backtracking(puzzle, check_unique=True)
+        self.assertEqual(result.status, "INVALID")
+        self.assertIsNone(result.grid)
+        self.assertFalse(result.verification["valid"])
+
+    def test_multiple_results_contain_two_distinct_verified_grids(self) -> None:
+        puzzle = self._fixture("test_03_3x3_multiple.json")
+        for solver in (solve_kenken_dpll, solve_kenken_backtracking):
+            with self.subTest(solver=solver.__name__):
+                result = solver(puzzle, check_unique=True, record_trace=True)
+                self.assertEqual((result.status, result.uniqueness), ("SAT", "MULTIPLE"))
+                self.assertNotEqual(result.grid, result.second_grid)
+                self.assertTrue(verify_solution(puzzle, result.grid)["valid"])
+                self.assertTrue(verify_solution(puzzle, result.second_grid)["valid"])
+                if solver is solve_kenken_dpll:
+                    self.assertEqual(result.trace[-1].kind, "uniqueness")
+                    self.assertIn("Blocking Clause", result.trace[-1].detail)
+                    self.assertIn("MULTIPLE", result.trace[-1].detail)
+
+    def test_duplicate_second_grid_does_not_claim_multiple(self) -> None:
+        puzzle = self._fixture("test_03_3x3_multiple.json")
+        first = solve_kenken_dpll(puzzle).grid
+        with patch.object(dpll_solver._DPLLCore, "extract_grid", return_value=first):
+            result = solve_kenken_dpll(puzzle, check_unique=True)
+        self.assertEqual((result.status, result.uniqueness), ("SAT", "UNKNOWN"))
+        self.assertIsNone(result.second_grid)
+
+    def test_branching_unsat_has_empty_initial_grid_and_single_events_per_decision(self) -> None:
+        # Columns 0 and 1 cannot contain 3, but no initial unit clause enforces this.
+        raw = {
+            "size": 3,
+            "cages": [
+                {"id": f"row_{r}", "op": "+", "target": 3, "cells": [[r, 0], [r, 1]]}
+                for r in range(3)
+            ] + [{"id": "col", "op": "+", "target": 6, "cells": [[r, 2] for r in range(3)]}],
+        }
+        ok, errors, puzzle = validate_puzzle_data(raw)
+        self.assertTrue(ok, errors)
+        assert puzzle is not None
+        result = solve_kenken_dpll(puzzle, record_trace=True)
+        self.assertEqual(result.status, "UNSAT")
+        self.assertGreater(result.stats.decisions, 0)
+        self.assertEqual(result.trace[0].kind, "init")
+        self.assertEqual(result.trace[0].grid, [[0] * 3 for _ in range(3)])
+        self.assertEqual(result.trace[-1].kind, "unsat")
+        self.assertEqual(sum(ev.kind == "decide" for ev in result.trace), result.stats.decisions)
+
+    def test_expired_deadline_takes_precedence_over_immediate_unsat(self) -> None:
+        core = dpll_solver._DPLLCore(1, 1, [[]], {1: (0, 0, 1)}, {}, 1)
+        self.assertFalse(core.solve())
+        core.deadline = time.perf_counter() - 1
+        with self.assertRaises(dpll_solver._SolverTimeout):
+            core.solve()
+
+    def test_truncated_trace_keeps_timeout(self) -> None:
+        puzzle = self._fixture("test_01_3x3_pdf_sample.json")
+        core = dpll_solver._DPLLCore
+
+        def expire_after_step(engine):
+            engine._emit_trace(kind="propagate", depth=0, detail="Truncated step")
+            raise dpll_solver._SolverTimeout()
+
+        with patch.object(core, "solve", autospec=True, side_effect=expire_after_step):
+            with patch.object(dpll_solver, "_DPLLCore", side_effect=lambda *args: core(*args, max_trace_steps=1)):
+                result = solve_kenken_dpll(puzzle, record_trace=True)
+        self.assertEqual(result.status, "TIMEOUT")
+        self.assertTrue(result.trace_truncated)
+        self.assertEqual([event.kind for event in result.trace], ["init", "timeout"])
+
+    def test_truncated_trace_keeps_terminal_solution_and_uniqueness(self) -> None:
+        puzzle = self._fixture("test_01_3x3_pdf_sample.json")
+        core = dpll_solver._DPLLCore
+        with patch.object(dpll_solver, "_DPLLCore", side_effect=lambda *args: core(*args, max_trace_steps=1)):
+            result = solve_kenken_dpll(puzzle, check_unique=True, record_trace=True)
+        self.assertTrue(result.trace_truncated)
+        self.assertEqual([ev.kind for ev in result.trace], ["init", "solution", "uniqueness"])
+        self.assertEqual(result.trace[-2].grid, result.grid)
+        self.assertIn("UNIQUE", result.trace[-1].detail)
+
+
+class TestHTTPRequests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.raw = json.loads((TESTS_DIR / "test_01_3x3_pdf_sample.json").read_text(encoding="utf-8"))
+        server, port = _bind_server("127.0.0.1", 0, create_handler_class(TESTS_DIR))
+        self.port = port
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2.0)
+        self.addCleanup(server.shutdown)
+
+    def _post(self, path: str, payload: object) -> tuple[int, dict]:
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        try:
+            body = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
+            conn.request("POST", path, body=body, headers={"Content-Type": "application/json"})
+            response = conn.getresponse()
+            self.assertEqual(response.headers.get_content_type(), "application/json")
+            return response.status, json.loads(response.read())
+        finally:
+            conn.close()
+
+    def test_solve_rejects_non_object_and_malformed_json(self) -> None:
+        for payload in (None, [], 3, b'{'):
+            with self.subTest(payload=payload):
+                status, body = self._post("/api/solve", payload)
+                self.assertEqual(status, 400)
+                self.assertEqual(body["status"], "INVALID")
+
+    def test_solve_rejects_invalid_options(self) -> None:
+        for key, values in {
+            "encoding": ["wrong", {}],
+            "solver": ["wrong", False],
+            "mode": ["wrong", "check-unique"],
+            "timeout": [float("nan"), float("inf"), -1, "bad", True],
+            "use_pure_literal": ["false"],
+            "record_trace": ["false"],
+            "check_unique": ["false"],
+        }.items():
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    status, body = self._post("/api/solve", {"puzzle": self.raw, key: value})
+                    self.assertEqual(status, 400)
+                    self.assertIn(key, body["error"])
+
+    def test_canonical_solve_modes_and_boolean_option(self) -> None:
+        for options, unique in (
+            ({"mode": "find_one"}, "N/A"),
+            ({"mode": "check_unique"}, "UNIQUE"),
+            ({"mode": "check_unique", "check_unique": False}, "N/A"),
+        ):
+            with self.subTest(options=options):
+                status, body = self._post("/api/solve", {
+                    "puzzle": self.raw, "solver": "dpll", "timeout": 0, "record_trace": False, **options,
+                })
+                self.assertEqual(status, 200)
+                self.assertEqual(body["results"]["dpll"]["uniqueness"], unique)
+                self.assertFalse(body["results"]["dpll"]["trace"])
+
+    def test_check_returns_json_for_missing_grid_bad_type_and_bad_cells(self) -> None:
+        for fields in ({}, {"grid": {}}, {"grid": [None]}):
+            with self.subTest(fields=fields):
+                status, body = self._post("/api/check", {"puzzle": self.raw, **fields})
+                self.assertEqual(status, 400)
+                self.assertIn("grid", body["error"])
+        for value in ("1", True, {}, 0):
+            with self.subTest(value=value):
+                status, body = self._post("/api/check", {
+                    "puzzle": self.raw, "grid": [[value, 2, 3], [2, 3, 1], [3, 1, 2]],
+                })
+                self.assertEqual(status, 200)
+                self.assertFalse(body["verification"]["valid"])
+
+    def test_concurrent_requests_share_the_memory_measurement_lock(self) -> None:
+        with measure_solver(SolverStats(), time.perf_counter(), deadline=None):
+            status, body = self._post("/api/solve", {
+                "puzzle": self.raw, "solver": "both", "timeout": 0.05, "record_trace": False,
+            })
+            self.assertEqual(status, 200)
+            for solver in ("dpll", "backtracking"):
+                result = body["results"][solver]
+                self.assertEqual(result["status"], "TIMEOUT")
+                self.assertIn("chờ lượt giải", result["error"])
+            self.assertTrue(tracemalloc.is_tracing())
+
+    def test_unexpected_handler_error_returns_500_json(self) -> None:
+        with patch("Source.gui_server.handle_solve_request", side_effect=RuntimeError):
+            status, body = self._post("/api/solve", {"puzzle": self.raw})
+        self.assertEqual(status, 500)
+        self.assertEqual(body["status"], "ERROR")
+        self.assertIn("error", body)
+
+
+class TestCLIAndBenchmark(unittest.TestCase):
+    def test_cli_writes_invalid_file_and_prints_second_grid(self) -> None:
+        with TemporaryDirectory() as temp, redirect_stdout(StringIO()) as output:
+            invalid_result = Path(temp) / "nested" / "result.json"
+            code = main([
+                "solve", str(TESTS_DIR / "test_13_invalid_disconnected.json"), "--out", str(invalid_result),
+            ])
+            self.assertNotEqual(code, 0)
+            payload = json.loads(invalid_result.read_text(encoding="utf-8"))
+            self.assertEqual(payload["status"], "INVALID")
+            self.assertTrue(payload["errors"])
+
+            code = main(["solve", str(TESTS_DIR / "test_03_3x3_multiple.json"), "--solver", "dpll"])
+            self.assertEqual(code, 0)
+            self.assertIn("Second grid:", output.getvalue())
+
+    def test_cli_rejects_nonfinite_timeout(self) -> None:
+        for command, arguments in (("solve", ["unused.json"]), ("benchmark", [])):
+            for timeout in ("nan", "inf", "-inf"):
+                with self.subTest(command=command, timeout=timeout):
+                    with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+                        main([command, *arguments, f"--timeout={timeout}"])
+                    self.assertEqual(error.exception.code, 2)
+
+    def test_benchmark_continues_past_bad_inputs_and_keeps_csv_columns(self) -> None:
+        with TemporaryDirectory() as temp:
+            fixtures, outputs = Path(temp) / "fixtures", Path(temp) / "outputs"
+            fixtures.mkdir()
+            (fixtures / "test_00_broken.json").write_text("{", encoding="utf-8")
+            (fixtures / "test_00_wrong_root.json").write_text("[]", encoding="utf-8")
+            valid = "test_01_3x3_pdf_sample.json"
+            invalid = "test_13_invalid_disconnected.json"
+            for name in (valid, invalid):
+                (fixtures / name).write_bytes((TESTS_DIR / name).read_bytes())
+
+            rows = run_benchmark(fixtures, outputs, make_charts=False)
+            self.assertEqual(len(rows), 8)
+            self.assertEqual([row["status"] for row in rows], ["INVALID"] * 2 + ["SAT"] * 5 + ["INVALID"])
+            self.assertFalse(rows[0]["verified"])
+            self.assertFalse(rows[1]["verified"])
+            self.assertTrue(rows[-1]["verified"])
+            with (outputs / "benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as actual:
+                with (ROOT_DIR / "outputs/benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as existing:
+                    self.assertEqual(next(csv.reader(actual)), next(csv.reader(existing)))
 
 
 if __name__ == "__main__":
