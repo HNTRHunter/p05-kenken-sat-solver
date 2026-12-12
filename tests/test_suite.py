@@ -512,6 +512,33 @@ class TestSolverHardening(unittest.TestCase):
         self.assertIn("UNIQUE", result.trace[-1].detail)
 
 
+    def test_deep_unsat_fixture_needs_branching_in_every_solver(self) -> None:
+        puzzle = self._fixture("test_14_6x6_unsat_deep_branching.json")
+        # Every cage is satisfiable on its own, so the contradiction is global.
+        for cage in puzzle.cages:
+            self.assertTrue(enumerate_valid_cage_tuples(cage, puzzle.size), cage.id)
+
+        traced = solve_kenken_dpll(puzzle, encoding="auto", record_trace=True, timeout=15.0)
+        self.assertEqual(traced.status, "UNSAT")
+        self.assertGreater(traced.stats.decisions, 0)
+        self.assertTrue(any(ev.kind == "decide" for ev in traced.trace))
+        self.assertFalse(
+            any(ev.kind == "conflict" and ev.depth == 0 for ev in traced.trace),
+            "UNSAT must not be found by level-0 propagation alone",
+        )
+        self.assertEqual(traced.trace[-1].kind, "unsat")
+
+        for encoding in ("selector", "forbidden"):
+            with self.subTest(encoding=encoding):
+                result = solve_kenken_dpll(puzzle, encoding=encoding, timeout=15.0)
+                self.assertEqual(result.status, "UNSAT")
+                self.assertGreater(result.stats.decisions, 0)
+
+        csp = solve_kenken_backtracking(puzzle, check_unique=True, timeout=15.0)
+        self.assertEqual(csp.status, "UNSAT")
+        self.assertGreater(csp.stats.backtracks, 0)
+
+
 class TestHTTPRequests(unittest.TestCase):
     def setUp(self) -> None:
         self.raw = json.loads((TESTS_DIR / "test_01_3x3_pdf_sample.json").read_text(encoding="utf-8"))
