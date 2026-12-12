@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 import csv
+from functools import partial
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from statistics import median
+from typing import Any, Callable, Dict, List
 
 from .backtracking_solver import solve_kenken_backtracking
 from .dpll_solver import solve_kenken_dpll
+from .models import SolveResult
+from .solver_resources import memory_tracing
 from .validator import validate_puzzle_data
+
+
+def _timed_samples(run: Callable[[], SolveResult], repeat: int) -> List[float]:
+    """Re-run a solver ``repeat`` times without tracemalloc and return the timings."""
+    samples: List[float] = []
+    with memory_tracing(False):
+        for _ in range(repeat):
+            samples.append(run().stats.time_ms)
+    return samples
 
 
 def run_benchmark(
@@ -17,8 +30,16 @@ def run_benchmark(
     outputs_dir: str | Path,
     timeout: float = 15.0,
     make_charts: bool = True,
+    repeat: int = 1,
 ) -> List[Dict[str, Any]]:
-    """Run all test JSONs across DPLL encodings and CSP Backtracking, saving CSV/JSON/charts."""
+    """Run all test JSONs across DPLL encodings and CSP Backtracking, saving CSV/JSON/charts.
+
+    With ``repeat > 1`` each configuration is first run once with tracemalloc (for
+    peak RAM and counters), then timed ``repeat`` more times without it; ``time_ms``
+    becomes the median of those timed runs, which removes most single-run noise.
+    """
+    if repeat < 1:
+        raise ValueError("repeat phải >= 1.")
     tdir = Path(tests_dir)
     odir = Path(outputs_dir)
     results_dir = odir / "results"
@@ -95,7 +116,8 @@ def run_benchmark(
 
         for solver_name, enc, use_pl, label in configs:
             if solver_name == "dpll":
-                res = solve_kenken_dpll(
+                run: Callable[[], SolveResult] = partial(
+                    solve_kenken_dpll,
                     puz,
                     encoding=enc,
                     check_unique=True,
@@ -104,12 +126,20 @@ def run_benchmark(
                     record_trace=False,
                 )
             else:
-                res = solve_kenken_backtracking(
+                run = partial(
+                    solve_kenken_backtracking,
                     puz,
                     check_unique=True,
                     timeout=timeout,
                     record_trace=False,
                 )
+
+            res = run()
+            timing_note = ""
+            if repeat > 1 and res.status in ("SAT", "UNSAT") and not res.error:
+                samples = _timed_samples(run, repeat)
+                res.stats.time_ms = round(median(samples), 3)
+                timing_note = f"time_ms = trung vị {repeat} lần chạy không bật tracemalloc"
 
             verified = bool(res.verification and res.verification.get("valid"))
             row = {
@@ -133,7 +163,9 @@ def run_benchmark(
                 "backtracks": res.stats.backtracks,
                 "time_ms": res.stats.time_ms,
                 "peak_ram_kb": res.stats.peak_ram_kb,
-                "notes": res.error or res.stats.notes,
+                "notes": "; ".join(
+                    part for part in (res.error or res.stats.notes, timing_note) if part
+                ),
             }
             rows.append(row)
             per_puzzle_payload["runs"][label] = res.to_dict()

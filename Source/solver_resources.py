@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 import math
 from threading import Lock, TIMEOUT_MAX
 import time
@@ -12,6 +13,21 @@ from typing import Iterator, Optional
 from .models import SolverStats
 
 _MEMORY_TRACE_LOCK = Lock()
+_TRACE_MEMORY: ContextVar[bool] = ContextVar("trace_memory", default=True)
+
+
+@contextmanager
+def memory_tracing(enabled: bool) -> Iterator[None]:
+    """Turn tracemalloc on or off for solver calls made inside this block.
+
+    tracemalloc slows Python down noticeably, so timing-only runs (benchmark
+    ``--repeat``) switch it off; peak RAM is then left at 0.
+    """
+    token = _TRACE_MEMORY.set(enabled)
+    try:
+        yield
+    finally:
+        _TRACE_MEMORY.reset(token)
 
 
 def solver_deadline(t_start: float, timeout: float) -> Optional[float]:
@@ -37,7 +53,7 @@ def measure_solver(
             raise TimeoutError("Quá thời gian chờ lượt giải.")
 
         try:
-            owns_trace = not tracemalloc.is_tracing()
+            owns_trace = _TRACE_MEMORY.get() and not tracemalloc.is_tracing()
             try:
                 if owns_trace:
                     tracemalloc.start()

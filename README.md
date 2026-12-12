@@ -25,7 +25,7 @@ kenken-sat-solver/
 │       ├── styles.css
 │       └── app.js
 ├── tests/
-│   ├── test_01_3x3_pdf_sample.json ... test_13_invalid_disconnected.json
+│   ├── test_01_3x3_pdf_sample.json ... test_14_6x6_unsat_deep_branching.json
 │   └── test_suite.py               # Bộ unittest kiểm chứng toàn hệ thống
 ├── outputs/
 │   ├── benchmark_summary.csv
@@ -87,6 +87,11 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python main.py benchmark --timeout 15 --charts
 ```
 Kết quả sẽ được ghi ra `outputs/benchmark_summary.csv`, `outputs/benchmark_summary.json`, thư mục `outputs/results/`, và 3 biểu đồ trong `outputs/charts/`.
+
+Đo thời gian ổn định hơn: thêm `--repeat N` để mỗi cấu hình chạy thêm N lần **không bật `tracemalloc`** và ghi `time_ms` là trung vị (cột `peak_ram_kb` vẫn lấy từ lần chạy có đo bộ nhớ). `tracemalloc` làm Python chậm đi nhiều lần nên số liệu khi bật nó chủ yếu dùng để so sánh tương đối.
+```powershell
+python main.py benchmark --timeout 15 --repeat 5 --charts
+```
 
 ### Khởi chạy Giao diện Web GUI + Trace Replay (+10 điểm cộng)
 ```powershell

@@ -20,6 +20,13 @@ def _print_grid(grid: list[list[int]]) -> None:
         print("  [" + ", ".join(str(x) for x in row) + "]")
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("--repeat phải là số nguyên >= 1.")
+    return number
+
+
 def _finite_timeout(value: str) -> float:
     timeout = float(value)
     if not math.isfinite(timeout):
@@ -117,6 +124,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
         outputs_dir=args.outputs_dir,
         timeout=args.timeout,
         make_charts=args.charts,
+        repeat=args.repeat,
     )
     print(f"Benchmark completed: {len(rows)} runs recorded in {args.outputs_dir}")
     for r in rows:
@@ -163,6 +171,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--outputs-dir", default="outputs")
     p_bench.add_argument("--timeout", type=_finite_timeout, default=15.0)
     p_bench.add_argument("--charts", action="store_true", help="Generate matplotlib comparison charts")
+    p_bench.add_argument(
+        "--repeat",
+        type=_positive_int,
+        default=1,
+        help="Time each run N extra times without tracemalloc and report the median time_ms",
+    )
     p_bench.set_defaults(func=_cmd_benchmark)
 
     p_gui = sub.add_parser("gui", help="Launch interactive KenKen Web GUI + Trace Replay")

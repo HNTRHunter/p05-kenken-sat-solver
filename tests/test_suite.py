@@ -23,7 +23,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from main import main
-from Source import backtracking_solver, dpll_solver
+from Source import backtracking_solver, benchmark, dpll_solver
 from Source.backtracking_solver import solve_kenken_backtracking
 from Source.benchmark import run_benchmark
 from Source.cage_utils import (
@@ -42,7 +42,7 @@ from Source.gui_server import (
     handle_validate_request,
 )
 from Source.models import Cage, Puzzle, SolverStats
-from Source.solver_resources import measure_solver
+from Source.solver_resources import measure_solver, memory_tracing
 from Source.validator import load_and_validate_puzzle, validate_puzzle_data
 
 TESTS_DIR = ROOT_DIR / "tests"
@@ -676,6 +676,47 @@ class TestCLIAndBenchmark(unittest.TestCase):
             with (outputs / "benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as actual:
                 with (ROOT_DIR / "outputs/benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as existing:
                     self.assertEqual(next(csv.reader(actual)), next(csv.reader(existing)))
+
+
+    def test_benchmark_repeat_reports_median_time_and_keeps_csv_columns(self) -> None:
+        with TemporaryDirectory() as temp:
+            fixtures, outputs = Path(temp) / "fixtures", Path(temp) / "outputs"
+            fixtures.mkdir()
+            name = "test_01_3x3_pdf_sample.json"
+            (fixtures / name).write_bytes((TESTS_DIR / name).read_bytes())
+
+            with patch(
+                "Source.benchmark.solve_kenken_backtracking",
+                side_effect=benchmark.solve_kenken_backtracking,
+            ) as csp_solver:
+                rows = run_benchmark(fixtures, outputs, make_charts=False, repeat=3)
+
+            self.assertEqual(len(rows), 5)
+            self.assertEqual(csp_solver.call_count, 4)  # 1 traced run + 3 timed runs
+            for row in rows:
+                self.assertEqual(row["status"], "SAT")
+                self.assertGreater(row["time_ms"], 0)
+                self.assertGreater(row["peak_ram_kb"], 0)
+                self.assertIn("trung vị 3 lần", row["notes"])
+            with (outputs / "benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as actual:
+                with (ROOT_DIR / "outputs/benchmark_summary.csv").open(encoding="utf-8-sig", newline="") as existing:
+                    self.assertEqual(next(csv.reader(actual)), next(csv.reader(existing)))
+
+    def test_memory_tracing_can_be_switched_off_for_timing(self) -> None:
+        _, _, puz = load_and_validate_puzzle(TESTS_DIR / "test_01_3x3_pdf_sample.json")
+        assert puz is not None
+        with memory_tracing(False):
+            result = solve_kenken_dpll(puz, timeout=15.0)
+        self.assertEqual(result.status, "SAT")
+        self.assertEqual(result.stats.peak_ram_kb, 0.0)
+        self.assertGreater(solve_kenken_dpll(puz, timeout=15.0).stats.peak_ram_kb, 0)
+
+    def test_benchmark_rejects_non_positive_repeat(self) -> None:
+        with self.assertRaises(ValueError):
+            run_benchmark(TESTS_DIR, ROOT_DIR / "outputs", make_charts=False, repeat=0)
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+            main(["benchmark", "--repeat=0"])
+        self.assertEqual(error.exception.code, 2)
 
 
 if __name__ == "__main__":
